@@ -95,6 +95,10 @@ npm run typecheck
 npm run lint           # eslint + prettier --check
 npm run format         # prettier --write
 npm run licenses:check # license allow-list check without building
+npm run bench:generate # synthetic exports into bench/out/ (-- --files 8 --mib 512 [--quoted] [--format jsonl]
+                       #   [--gzip] [--out bench/out/x])
+npm run bench          # scan throughput in Node, one thread (-- bench/out/x [--mode stream] [--chunk 4])
+npm run bench:browser  # scan throughput in Chromium with a worker pool (-- bench/out/x [--workers 1,4,8])
 ```
 
 In Git Bash on Windows, `OVERTHYME_BASE=/overthyme/ npm run build` gets the path rewritten to a Windows path: prefix
@@ -147,17 +151,19 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
 
 - **Worker pool**: `navigator.hardwareConcurrency - 1` workers (at least 1, at most 8, measured), each scanning one
   file at a time; the scheduler hands out files largest first, so the last file isn't a big one. Each worker
-  streams its file in chunks (start with 4 MiB, measured), carrying the unfinished last record over to the next
-  chunk.
+  reads its file in 16 MiB slices, each starting where the incomplete last record of the previous one began
+  (gzip: a stream, the incomplete record carried over).
 - **Prefilter on bytes**: the key value is encoded once into the file's encoding (UTF-8 / windows-1252 / UTF-16 by
   its BOM); each chunk is searched for those bytes (`Uint8Array.indexOf` on the first byte, then compare). Only
   around a hit is a record cut out (back to the previous record start, forward to the next end) and parsed. Chunks
   are never decoded to strings as a whole.
 - **Key check**: the parsed record's key field must **equal** the value (after the record form's options: trim,
   ignore case) - the prefilter only finds candidates (`47` is inside `4711`, or in another column).
-- **Record boundaries**: a line is a record unless the CSV has newlines inside quoted fields. The scanner tracks
-  quote parity per chunk; a file with quoted newlines is scanned with the full `CsvTokenizer` instead (slower, still
-  streaming). To be decided by measuring: see `PLAN.md`, "Open decisions".
+- **Record boundaries**: a line feed ends a record unless, in CSV, it is inside a quoted field. Quoted fields are
+  found like spreadsheet programs read CSV: a quote opens one only at the start of a field, `""` inside it is a
+  quote, any other quote is text (`12" vinyl`). Only quote bytes are visited, so this is always on (measured: a
+  file with quotes everywhere still scans at ~1.3 GB/s with 8 workers). Records with line breaks inside work in any
+  chunking (a randomized test checks that hits don't depend on chunk boundaries).
 - **Hits** go to the main thread in throttled batches (at most every ~100 ms): file, byte offset, line number and the
   record's fields as strings. A hit budget (`limits.ts`) stops the scan with a message if the key value matches
   too many rows ("is this really a key?"), instead of running out of memory.
@@ -197,11 +203,32 @@ request per file and posts hit batches as progress events.
 ## Limits & performance
 
 Target: **365 files of 1 GB each** (365 GB) scanned in the time the disk needs to deliver them - the scan must be
-I/O-bound on a local SSD, not CPU-bound. Nothing is measured yet: the numbers in the README are estimates.
+I/O-bound on a local SSD, not CPU-bound.
 
-- **Throughput first**: before building views, measure in Chromium how fast `file.stream()` / `file.slice()` read
-  with 1, 2, 4, 8 workers and with the prefilter on (`bench/`, synthetic files in `bench/out/`). That decides chunk
-  size, pool size and whether the prefilter must avoid `indexOf`.
+- **Measured in M1** (`npm run bench:browser`: Chromium, the real core in a worker pool, files chosen through a
+  file input; a 20-core desktop; files in the OS cache, so this is what the scan can do, not the disk):
+
+  | Files (8-16 x 512 MiB)                     | 1 worker  | 4 workers | 8 workers | 12 workers |
+  | ------------------------------------------ | --------- | --------- | --------- | ---------- |
+  | reading only (`slice().arrayBuffer()`)     | 350 MB/s  | 700 MB/s  | 2.3 GB/s  |            |
+  | CSV, no quotes                             | 190-270   | 0.9-1.0 G | 1.4-1.9 G | 1.4 G      |
+  | CSV, quoted names, a line break in 1 of 50 | 150 MB/s  | 680 MB/s  | 1.3 GB/s  |            |
+  | JSON Lines                                 | 230 MB/s  | 1.3 GB/s  | 1.9 GB/s  |            |
+  | gzip CSV (MB/s of unpacked data)           | 340 MB/s  | 940 MB/s  | 1.4 GB/s  |            |
+
+  So on a desktop with 8 workers the scan keeps up with a SATA SSD (~0.5 GB/s) several times over and comes close to
+  an NVMe SSD; 365 GB take ~4 minutes from the OS cache. On 4 cores (3 workers) expect ~0.7 GB/s, ~9 minutes.
+- **Decisions from it**: `blob.slice().arrayBuffer()` reads of **16 MiB** (1 MiB: -30 %, `blob.stream()`: -45 %:
+  its chunks are 64 KiB and have to be joined), read at the scanner's resume position so the incomplete last record
+  is read again instead of copied (`FileScanner.feed`); `stream()` only for gzip. The pool has **one worker per core
+  but one, at most 8** (12 were no faster). Line feeds are counted four bytes at a time (SWAR, 2x an `indexOf`
+  loop); the prefilter anchors on the pattern's rarest byte (`find.ts`). Quoted fields are always tracked
+  (`QuotedFields`, only the quotes are visited): a file without quotes costs one `indexOf` per chunk, so there is no
+  separate fast path to switch from.
+- **Node** (`npm run bench`, one thread, `fs.openAsBlob`): ~230 MB/s - Node's blob reading alone is ~500 MB/s and
+  doesn't overlap with the scan. Use it to compare changes to the core, the browser numbers for limits.
+- Profile of one 1 GiB CSV in Node: waiting for reads ~1.7 s, prefilter ~1.2 s, joining chunks ~0.8 s (gone with
+  `feed`), line counting and quote tracking ~0.4 s each.
 - **No per-file size limit** for scanning: offsets are plain numbers (exact up to 2^53), never `Uint32` - files
   over 4 GiB must work.
 - **Hit budget**: hits are kept with their fields; at ~1 KB per hit, 1 M hits are ~1 GB. The limit is set by

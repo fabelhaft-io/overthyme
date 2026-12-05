@@ -22,7 +22,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "licenses:check": "node scripts/third-party-licenses.mjs --check"
+    "licenses:check": "node scripts/third-party-licenses.mjs --check",
+    "bench:generate": "node bench/generate.ts",
+    "bench": "node --expose-gc bench/scan.ts",
+    "bench:browser": "node bench/browser.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

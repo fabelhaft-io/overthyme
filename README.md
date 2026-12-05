@@ -40,11 +40,12 @@ background threads, and searches each chunk for the bytes of the key value. Only
 parsed, and only matching records are kept - so memory grows with the history you asked for, not with the size of
 the files. What limits the speed is how fast your disk delivers the files.
 
-Expected time for 365 files of 1 GB each (estimates, to be measured):
+Expected time for 365 files of 1 GB each - the scan itself reaches ~1.5 GB/s on a desktop with 8 cores (measured
+in Chromium), so mostly the disk sets the pace:
 
 | Where the files are          | Duration       |
 | ---------------------------- | -------------- |
-| local NVMe SSD               | ~3-6 minutes   |
+| local NVMe SSD               | ~4 minutes with 8 cores, ~9 with 4 |
 | SATA SSD                     | ~12 minutes    |
 | hard disk                    | ~40 minutes    |
 | network share over 1 Gbit/s  | ~1 hour        |
