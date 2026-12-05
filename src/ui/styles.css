@@ -393,24 +393,6 @@ main {
   flex: 1;
 }
 
-.file-slots {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 1rem;
-}
-
-@media (max-width: 40rem) {
-  .file-slots {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.file-slots > .file-slot {
-  align-self: stretch;
-}
-
-button.swap,
 button.theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -425,28 +407,9 @@ button.theme-toggle {
   box-shadow: var(--shadow);
 }
 
-button.swap svg,
 button.theme-toggle svg {
   width: 1.1rem;
   height: 1.1rem;
-}
-
-@media (max-width: 40rem) {
-  button.swap {
-    justify-self: center;
-  }
-
-  button.swap svg {
-    transform: rotate(90deg);
-  }
-}
-
-.paste-area {
-  font-family: var(--mono);
-  font-size: var(--text-s);
-  min-height: 8rem;
-  resize: vertical;
-  padding: var(--space-2);
 }
 
 button.link {
@@ -459,65 +422,7 @@ button.link {
   font-size: 0.875rem;
 }
 
-/* the same space between the label row, the box and the buttons as around them */
-.file-slot {
-  position: relative;
-  border: 2px dashed var(--border);
-  border-radius: var(--radius-l);
-  padding: var(--space-3);
-  background: var(--surface);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.file-slot.drag-over {
-  border-color: var(--accent);
-  border-style: solid;
-  background: var(--bg-b);
-}
-
-.slot-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem;
-}
-
-.slot-label {
-  font-weight: 600;
-}
-
-/* a chosen file, in place of the text box */
-.file-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  min-height: 8rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--bg);
-  padding: 0.5rem;
-}
-
-.file-card .name {
-  font-weight: 600;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.slot-footer {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-m);
-}
-
-/* the file input stays focusable and reachable for tests, its label is the visible button */
+/* file inputs stay focusable and reachable for tests, their labels are the visible buttons */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -527,9 +432,8 @@ button.link {
   white-space: nowrap;
 }
 
-/* small buttons below the box: "Choose a file…" (the file input's label) and "Clear text" */
-.slot-footer .choose,
-.slot-footer button {
+/* "Choose a folder…" / "Choose files…": the file inputs' labels, as buttons */
+.drop-buttons .choose {
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--button-border);
   border-radius: var(--radius-m);
@@ -540,7 +444,7 @@ button.link {
   cursor: pointer;
 }
 
-.slot-footer .choose:hover {
+.drop-buttons .choose:hover {
   background: var(--hover);
   border-color: var(--hover);
   color: var(--hover-fg);
@@ -551,19 +455,12 @@ button.link {
   outline-offset: 2px;
 }
 
-.file-info {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-
 .actions {
   display: flex;
   margin-top: var(--space-4);
 }
 
-/* the one main button below the inputs (Compare, Cancel while running, Clear once the result is shown) */
+/* the one main button below the form (Find history, Cancel while running) */
 .actions button {
   flex: 1;
 }
@@ -588,7 +485,6 @@ button {
 /* plain buttons are the primary ones; tabs and toggles are styled where they are used */
 button:not([class]):not([role='tab']):not([aria-pressed]):not(:disabled):hover,
 button.secondary:not(:disabled):hover,
-button.swap:not(:disabled):hover,
 button.theme-toggle:hover,
 button.chip:not(:disabled):hover,
 .segmented button[aria-pressed='false']:hover {
@@ -601,7 +497,7 @@ button.chip:not(:disabled):hover .count {
   color: var(--hover-fg);
 }
 
-/* the main button, once it can act: in the accent (Compare and Clear; Cancel stays secondary) */
+/* the main button, once it can act: in the accent (Find history; Cancel stays secondary) */
 button.primary:not(:disabled) {
   background: var(--accent-fill);
   border-color: var(--accent-fill);
@@ -638,14 +534,6 @@ button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
   color: var(--muted);
 }
 
-.result.identical {
-  color: var(--same);
-}
-
-.result.different {
-  color: var(--changed);
-}
-
 .error {
   color: var(--error);
 }
@@ -679,7 +567,13 @@ button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
   color: var(--fg);
 }
 
-/* --- start page ---------------------------------------------------------------------------------------------- */
+/* --- start page, files, form ---------------------------------------------------------------------------------- */
+
+.history-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
 
 .welcome {
   max-width: 75ch;
@@ -688,4 +582,258 @@ button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
 .welcome h2 {
   margin: 0 0 var(--space-2);
   font-size: var(--text-l);
+}
+
+.welcome p {
+  margin: 0;
+}
+
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  padding: var(--space-6) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.drop-zone.compact {
+  padding: var(--space-3) var(--space-4);
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  text-align: left;
+}
+
+.drop-zone.drag-over {
+  border-color: var(--accent);
+  border-style: solid;
+  background: var(--bg-b);
+}
+
+.drop-hint {
+  margin: 0;
+  font-weight: 600;
+}
+
+.drop-zone.compact .drop-hint {
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.drop-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.files-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.files-panel details {
+  margin-top: var(--space-2);
+}
+
+.files-panel summary {
+  cursor: pointer;
+  color: var(--link);
+}
+
+.files-actions {
+  display: flex;
+  gap: var(--space-4);
+  margin: var(--space-2) 0;
+}
+
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 20rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  font-size: var(--text-m);
+}
+
+.file-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.file-list li:last-child {
+  border-bottom: none;
+}
+
+.file-list label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.path {
+  overflow-wrap: anywhere;
+}
+
+.file-list .size,
+.file-list .date {
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 40rem) {
+  .file-list .date {
+    display: none;
+  }
+
+  .file-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.record-form {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  margin: 0;
+  min-width: 0;
+}
+
+.record-form legend {
+  font-weight: 600;
+  padding: 0 var(--space-1);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-m);
+  min-width: 0;
+}
+
+.form-grid label > span {
+  font-weight: 600;
+}
+
+textarea {
+  font: inherit;
+  font-family: var(--mono);
+  font-size: var(--text-m);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--fg);
+  resize: vertical;
+  min-height: var(--control-height);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+textarea:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.hint {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.callout {
+  border-radius: var(--radius-m);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.callout.problem {
+  border-color: var(--accent);
+}
+
+.callout p,
+.callout ul {
+  margin: var(--space-1) 0;
+}
+
+/* --- scan ------------------------------------------------------------------------------------------------------ */
+
+.scan-progress progress {
+  width: 100%;
+}
+
+.scan-progress p {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--text-m);
+  font-variant-numeric: tabular-nums;
+}
+
+.hits h3 {
+  font-size: var(--text-base);
+  margin: 0 0 var(--space-2);
+}
+
+.table-scroll {
+  position: relative;
+  overflow: auto;
+  max-height: 32rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+}
+
+.table-scroll table {
+  border-collapse: collapse;
+  font-size: var(--text-m);
+  min-width: 100%;
+}
+
+.table-scroll th,
+.table-scroll td {
+  text-align: left;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.table-scroll thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
+.table-scroll td.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { chooseFiles, findHistory, snapshots } from './helpers.ts';
 
 /**
  * Principle 1 (CLAUDE.md): the app makes no network requests - enforced by the Content Security Policy of the
@@ -85,6 +86,17 @@ test.describe('control: with the CSP bypassed', () => {
     expect(await fetchFromPage(page)).toBe('sent');
     expect(await fetchFromBlobWorker(page)).toBe('sent');
   });
+});
+
+test('searching files works under the CSP, without any violation and without requests', async ({ page }) => {
+  await page.goto('./');
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await chooseFiles(page, snapshots(5));
+  await findHistory(page, '4711');
+  await expect(page.getByTestId('hits')).toContainText('5 records found');
+  expect(await violations(page)).toEqual([]);
+  expect(requests.filter((url) => !url.startsWith('blob:') && !url.startsWith('data:'))).toEqual([]);
 });
 
 test('the licenses page links the generated license files', async ({ page, request }) => {

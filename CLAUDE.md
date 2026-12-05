@@ -14,8 +14,10 @@ It is a sibling of **deltastic** (`../deltastic`, `fabelhaft-io/deltastic`), whi
 Same author, same license, same principles and stack: where this file says "as in deltastic", deltastic's
 `CLAUDE.md` is the reference and its code may be copied (see "Code from deltastic").
 
-**Current state: M0 (scaffolding).** An empty app: header, start page, footer, Licenses page, the official
-build's imprint and privacy policy, light / dark, the production CSP, unit and browser tests. Follow the stack and
+**Current state: M2 (scan engine).** Files or a folder are dropped or chosen, listed (some can be left out), the
+first file gives the columns (CSV header or JSON Lines paths), and a key column, key value(s) and timestamp column
+are searched for by a pool of workers - with progress, cancel, the hit limit and failed files reported. The records
+found are listed with their file and line; the history itself (versions, changes) comes in M3. Follow the stack and
 layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
 work is in `PLAN.md` (local, git-ignored - it may not exist in every clone).
 
@@ -119,22 +121,27 @@ views / export <- versions + field diffs <- order by timestamp <- hits (small) <
 ```
 src/
   core/                 # framework-free, no DOM: runs in the workers, in tests and (later) in a CLI
-    model/              # TaskContext, Hit, Version, FieldChange, hashes
-    formats/            # decoding, line splitting; csv/: tokenizer, header; jsonl/: one object per line;
-                        #   json/: records of a large array (streaming lexer)
-    scan/               # prefilter (byte search for the key value), record boundaries, key check -> Hit[]
+    model/              # TaskContext (from deltastic)
+    formats/            # encoding.ts (BOM, UTF-8 / windows-1252), csv.ts (records, delimiter), jsonl.ts (paths),
+                        #   inspect.ts (format, delimiter and columns from a file's head)
+    scan/               # find.ts (prefilter), patterns.ts (the byte forms of a key value), records.ts (quoted
+                        #   fields, record boundaries, line counting), scanner.ts (FileScanner -> Hit[]),
+                        #   read.ts (scanBlob: slices or a gzip stream, readHead, inspectFile)
     history/            # timestamp parsing, ordering, versions (consecutive distinct records), field diffs,
-                        #   presence in snapshot mode
-    limits.ts           # hit budget, chunk size, pool size (measured with bench/)
-  worker/               # protocol, dispatcher, client (from deltastic); scan.ts: the scan worker
-  ui/                   # React: folder / file drop, record form (key column, value, timestamp), progress, views
+                        #   presence in snapshot mode (M3)
+    limits.ts           # hit budget, key values per scan
+  worker/               # protocol.ts (scan request, hit / progress / done / failed events), scan.ts (the worker),
+                        #   pool.ts (workers, queue largest first, crash handling)
+  ui/                   # React: DropZone + files.ts (folder walk, guesses), FilesPanel, RecordForm + record.ts,
+                        #   useScan (pool state, throttled renders), ScanProgress, HitsTable, HistoryPage
 e2e/                    # Playwright tests against the production build
 bench/                  # generators for large synthetic files (written to bench/out/, git-ignored) + throughput
 test/fixtures/<format>/ # small synthetic file sets plus the expected history
 ```
 
 - `core/` must not import from `ui/` or touch the DOM; keep it usable from Node.
-- Scanning runs in **workers**; the main thread only renders and collects hits.
+- Scanning runs in **workers**; the main thread only renders and collects hits. The hits are few (bounded by the
+  hit budget), so the history is computed from them on the main thread (M3), with plain functions from `core/`.
 
 ### Input
 
@@ -165,8 +172,9 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
   file with quotes everywhere still scans at ~1.3 GB/s with 8 workers). Records with line breaks inside work in any
   chunking (a randomized test checks that hits don't depend on chunk boundaries).
 - **Hits** go to the main thread in throttled batches (at most every ~100 ms): file, byte offset, line number and the
-  record's fields as strings. A hit budget (`limits.ts`) stops the scan with a message if the key value matches
-  too many rows ("is this really a key?"), instead of running out of memory.
+  record's fields as strings. A hit budget (`LIMITS.hits`, 200,000) stops the scan with a message if the key value
+  matches too many rows ("is this really a key?"), instead of running out of memory. Never `push(...hits)`: a batch
+  can hold more hits than a call takes arguments (it overflowed the stack at 200,000).
 - **Progress** is bytes read of bytes total, per file and in all, with a throughput (MB/s) and an estimate of the
   time left. **Cancel** terminates the workers (frees their memory at once); hits found so far stay visible.
 
@@ -195,10 +203,13 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
 
 ### Worker protocol
 
-As in deltastic (plain `postMessage`, typed request map, page vs. work priorities, throttled progress,
-transferables, a request fails as `superseded` / `cancelled` / `failed` / `crashed`), extended by the pool: the
-scheduler on the main thread owns the file queue and one client per worker; a worker answers one `scanFile`
-request per file and posts hit batches as progress events.
+Plain `postMessage`, as in deltastic, but much smaller: a scan worker serves one request type and has nothing else
+to answer meanwhile, so deltastic's dispatcher (priorities, superseding, chunked work) is not needed.
+`worker/protocol.ts`: the page sends `scan` (a file, its index, the spec); the worker answers with throttled `hits`
+and `progress` events and ends with `done` (the file's summary, its delimiter) or `failed` (`scanError`: the file
+can't be scanned - no key column, UTF-16, a record that never ends - as opposed to an unexpected error). The pool
+(`worker/pool.ts`) keeps the queue on the page, reuses a worker for the next file, replaces one that crashed (its
+file fails) and terminates all of them on cancel. Each worker is started inline (`?worker&inline`).
 
 ## Limits & performance
 

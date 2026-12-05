@@ -1,20 +1,174 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { Inspection } from '../core/formats/inspect.ts';
+import { LIMITS } from '../core/limits.ts';
+import { inspectFile } from '../core/scan/read.ts';
+import { DropZone } from './DropZone.tsx';
+import { guessKeyColumn, guessTimestampColumn, type FileEntry } from './files.ts';
+import { FilesPanel } from './FilesPanel.tsx';
+import { formatNumber } from './format.ts';
+import { HitsTable } from './HitsTable.tsx';
+import { RecordForm } from './RecordForm.tsx';
+import { parseValues, type RecordSettings } from './record.ts';
+import { ScanProgress } from './ScanProgress.tsx';
+import { useScan } from './useScan.ts';
 
 interface Props {
   /** called with true while a result is shown (the header gets compact), false otherwise */
   onResultShown: (shown: boolean) => void;
 }
 
+const EMPTY_SETTINGS: RecordSettings = { keyField: '', valuesText: '', timestampField: null };
+
 /** The main page: files in, the record's history out. */
 export function HistoryPage({ onResultShown }: Props) {
-  useEffect(() => onResultShown(false), [onResultShown]);
+  const [entries, setEntries] = useState<FileEntry[]>([]);
+  const [inspection, setInspection] = useState<{ path: string; result: Inspection } | null>(null);
+  const [settings, setSettings] = useState<RecordSettings>(EMPTY_SETTINGS);
+  const { scan, start, cancel, clear } = useScan();
+
+  const included = useMemo(() => entries.filter((entry) => entry.included), [entries]);
+  const first = included[0] ?? null;
+
+  // the columns come from the first file
+  useEffect(() => {
+    if (!first) {
+      setInspection(null);
+      return;
+    }
+    let current = true;
+    void inspectFile(first.file, first.file.name).then(
+      (result) => current && setInspection({ path: first.path, result }),
+      (error: unknown) =>
+        current && setInspection({ path: first.path, result: { format: null, reason: String(error) } }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [first]);
+
+  const columns = useMemo(() => (inspection?.result.format ? inspection.result.columns : []), [inspection]);
+  // a column that isn't in the files (any more): guessed again
+  useEffect(() => {
+    if (columns.length === 0) {
+      return;
+    }
+    setSettings((current) => ({
+      ...current,
+      keyField: columns.includes(current.keyField) ? current.keyField : guessKeyColumn(columns),
+      timestampField:
+        current.timestampField !== null && columns.includes(current.timestampField)
+          ? current.timestampField
+          : guessTimestampColumn(columns),
+    }));
+  }, [columns]);
+
+  const shown = scan !== null;
+  useEffect(() => onResultShown(shown), [shown, onResultShown]);
+
+  const scanning = scan?.phase === 'scanning';
+  const values = parseValues(settings.valuesText);
+  const format = inspection?.result.format ?? null;
+  const ready = format !== null && included.length > 0 && settings.keyField !== '' && values.length > 0;
+
+  const changeFiles = (next: FileEntry[]) => {
+    clear();
+    setEntries(next);
+  };
+
   return (
-    <section className="welcome" data-testid="welcome">
-      <h2>Follow one record through all your files</h2>
-      <p>
-        Drop in a folder of exports - a year of daily snapshots, a pile of change logs - name the record you care about
-        and see every version of it, and what changed from one to the next.
-      </p>
-    </section>
+    <div className="history-page">
+      {entries.length === 0 && (
+        <section className="welcome" data-testid="welcome">
+          <h2>Follow one record through all your files</h2>
+          <p>
+            Drop in a folder of exports - a year of daily snapshots, a pile of change logs - name the record you care
+            about and see every version of it, and what changed from one to the next.
+          </p>
+        </section>
+      )}
+      <DropZone onFiles={changeFiles} compact={entries.length > 0} />
+      {entries.length > 0 && (
+        <>
+          <FilesPanel entries={entries} onChange={changeFiles} onRemove={() => changeFiles([])} disabled={scanning} />
+          {inspection?.result.format === null && (
+            <p className="callout problem" role="alert">
+              {inspection.path} can&apos;t be searched: {inspection.result.reason}.
+            </p>
+          )}
+          {format !== null && (
+            <RecordForm
+              columns={columns}
+              settings={settings}
+              onChange={setSettings}
+              disabled={scanning}
+              source={`from ${inspection?.path ?? ''}`}
+            />
+          )}
+          <div className="actions">
+            {scanning ? (
+              <button type="button" className="secondary" onClick={cancel}>
+                Cancel
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="primary"
+                disabled={!ready}
+                onClick={() =>
+                  format !== null &&
+                  start(included, {
+                    format,
+                    delimiter: null,
+                    keyField: settings.keyField,
+                    values,
+                    timestampField: settings.timestampField,
+                  })
+                }
+              >
+                Find history
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {scan && <ScanProgress scan={scan} />}
+      {scan && <Problems scan={scan} />}
+      {scan && <HitsTable scan={scan} />}
+    </div>
+  );
+}
+
+/** Files that couldn't be searched, and a scan stopped by the hit limit. */
+function Problems({ scan }: { scan: NonNullable<ReturnType<typeof useScan>['scan']> }) {
+  const failed = scan.status.flatMap((status, index) =>
+    status.state === 'failed' ? [{ path: scan.files[index]?.path ?? '', message: status.message }] : [],
+  );
+  if (failed.length === 0 && scan.phase !== 'budget') {
+    return null;
+  }
+  return (
+    <div className="callout problem" data-testid="problems">
+      {scan.phase === 'budget' && (
+        <p>
+          The search stopped: the key value matched more than {formatNumber(LIMITS.hits)} records. Is &ldquo;
+          {scan.spec.keyField}&rdquo; really a key? The records found so far are shown.
+        </p>
+      )}
+      {failed.length > 0 && (
+        <>
+          <p>
+            {failed.length} {failed.length === 1 ? 'file' : 'files'} could not be searched:
+          </p>
+          <ul>
+            {failed.slice(0, 20).map((file) => (
+              <li key={file.path}>
+                <span className="path">{file.path}</span>: {file.message}
+              </li>
+            ))}
+            {failed.length > 20 && <li>and {failed.length - 20} more</li>}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }

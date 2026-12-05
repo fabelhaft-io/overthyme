@@ -1,0 +1,76 @@
+import { expect, test } from '@playwright/test';
+import { chooseFiles, findHistory, snapshots, textFile } from './helpers.ts';
+
+/** Searching files for a record: choosing files, the record form, the scan, problems. */
+
+test('files are listed, columns come from the first file, and the record is found in every file', async ({ page }) => {
+  await page.goto('./');
+  await chooseFiles(page, snapshots(7));
+  await expect(page.getByTestId('welcome')).toBeHidden();
+  await expect(page.getByTestId('files-panel')).toContainText('7 files');
+  // guessed from the column names
+  await expect(page.getByLabel('Key column')).toHaveValue('sku');
+  await expect(page.getByLabel('Timestamp column')).toHaveValue('updated_at');
+  await expect(page.getByTestId('record-form')).toContainText('Columns from 2026-01-01.csv');
+
+  await findHistory(page, '4711');
+  await expect(page.getByTestId('scan-progress')).toContainText('7 of 7 files');
+  await expect(page.getByTestId('hits')).toContainText('7 records found');
+  await expect(page.getByTestId('hits').getByRole('row')).toHaveCount(8);
+  await expect(page.locator('.app-header')).toHaveClass(/compact/);
+});
+
+test('files can be left out, and a file without the key column is reported', async ({ page }) => {
+  await page.goto('./');
+  await chooseFiles(page, [...snapshots(3), textFile('other.csv', 'id,name\n1,a\n')]);
+  await page.getByText('Show the files').click();
+  await page.getByRole('checkbox', { name: '2026-01-02.csv' }).uncheck();
+  await expect(page.getByTestId('files-panel')).toContainText('3 files');
+  await expect(page.getByTestId('files-panel')).toContainText('(1 left out)');
+  await findHistory(page, '4711');
+  await expect(page.getByTestId('hits')).toContainText('2 records found');
+  await expect(page.getByTestId('problems')).toContainText('other.csv: no column "sku"');
+});
+
+test('dropped files are searched like chosen ones', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('drop-zone').evaluate((zone) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['sku;x\n1;a\n4711;b\n'], 'a.csv'));
+    transfer.items.add(new File(['sku;x\n4711;c\n'], 'b.csv'));
+    zone.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByTestId('files-panel')).toContainText('2 files');
+  await findHistory(page, '4711');
+  await expect(page.getByTestId('hits')).toContainText('2 records found');
+});
+
+test('JSON Lines are searched by a path', async ({ page }) => {
+  await page.goto('./');
+  const line = (day: number, sku: string, price: number) =>
+    JSON.stringify({ at: `2026-01-0${day}`, item: { sku, price } });
+  await chooseFiles(page, [
+    textFile('a.jsonl', [line(1, '4711', 1), line(1, '1', 2)].join('\n')),
+    textFile('b.jsonl', [line(2, '4711', 1.5)].join('\n')),
+  ]);
+  await expect(page.getByLabel('Key column')).toHaveValue('item.sku');
+  await expect(page.getByLabel('Timestamp column')).toHaveValue('at');
+  await findHistory(page, '4711');
+  await expect(page.getByTestId('hits')).toContainText('2 records found');
+  await expect(page.getByTestId('hits')).toContainText('1.5');
+});
+
+test('a key value that matches too many records stops the search with a message', async ({ page }) => {
+  await page.goto('./');
+  await chooseFiles(page, [textFile('many.csv', 'sku,x\n' + '1,a\n'.repeat(200_100))]);
+  await findHistory(page, '1');
+  await expect(page.getByTestId('scan-progress')).toContainText('Stopped after');
+  await expect(page.getByTestId('problems')).toContainText('matched more than 200,000 records');
+});
+
+test('a file that is not CSV or JSON Lines is explained', async ({ page }) => {
+  await page.goto('./');
+  await chooseFiles(page, [textFile('notes.txt', 'just some text\nwithout columns\nat all\n')]);
+  await expect(page.getByRole('alert')).toContainText("notes.txt can't be searched: no CSV delimiter found");
+  await expect(page.getByRole('button', { name: 'Find history' })).toBeDisabled();
+});

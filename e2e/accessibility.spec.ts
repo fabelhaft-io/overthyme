@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { OFFICIAL } from './helpers.ts';
+import { chooseFiles, findHistory, OFFICIAL, snapshots, textFile } from './helpers.ts';
 
 /**
  * Accessibility: axe (WCAG 2.1 A / AA) on every page and kind of result, in light and dark mode - contrast, names of
@@ -26,6 +26,17 @@ for (const scheme of ['light', 'dark'] as const) {
     test('the start page', async ({ page }) => {
       await page.goto('./');
       await expect(page.getByTestId('welcome')).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test('the files, the record form and the records found', async ({ page }) => {
+      await page.goto('./');
+      await chooseFiles(page, [...snapshots(3), textFile('other.csv', 'id,name\n1,a\n')]);
+      await page.getByText('Show the files').click();
+      await expect(page.getByLabel('Key column')).toHaveValue('sku');
+      await expectNoViolations(page);
+      await findHistory(page, '4711');
+      await expect(page.getByTestId('problems')).toBeVisible();
       await expectNoViolations(page);
     });
 
