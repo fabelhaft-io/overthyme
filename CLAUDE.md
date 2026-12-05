@@ -1,0 +1,231 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## What this project is
+
+`overthyme` is an open-source, **browser-only** tool that follows **one record through many files**: the user drops
+in a folder of exports (hundreds of files, each up to several GB), names the record by a **key column and value**
+(e.g. `sku = 4711`) and a **timestamp column**, and gets that record's complete history - every version in time
+order and what changed between consecutive versions. Anyone can clone and run it locally; a hosted version is the
+same static build.
+
+It is a sibling of **deltastic** (`../deltastic`, `fabelhaft-io/deltastic`), which compares two files by structure.
+Same author, same license, same principles and stack: where this file says "as in deltastic", deltastic's
+`CLAUDE.md` is the reference and its code may be copied (see "Code from deltastic").
+
+**Current state: planning.** Only the docs exist (README, this file, `PLAN.md`); no code, no build. Follow the
+stack and layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
+work is in `PLAN.md` (local, git-ignored - it may not exist in every clone).
+
+## Principles (don't break these)
+
+1. **Client-side only.** No backend, no uploads, no network requests at runtime (`fetch`, XHR, WebSocket, beacons).
+   A feature that needs a server does not go into this app. Enforced the same three ways as in deltastic:
+   - the production build injects a CSP `<meta>` tag (`default-src 'none'`, `connect-src 'none'`, `worker-src blob:`);
+   - every worker is started **inline** (`?worker&inline`, a `blob:` URL), so it inherits the page's policy - a worker
+     loaded from its own URL would get that response's (missing) CSP headers and could fetch freely. This holds for
+     every worker of the pool (see "Architecture");
+   - ESLint forbids `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `WebTransport` and `sendBeacon` in
+     `src/`, and an e2e test proves in a real browser that requests are blocked on the page and in a blob worker.
+2. **Hosted = local.** One static build, no host-specific code paths. Only two things are set at build time: the
+   base path (`OVERTHYME_BASE`, GitHub Pages serves under `/overthyme/`) and `OVERTHYME_OFFICIAL`, which adds the
+   operator's own pages (imprint, privacy policy) and the support link to the official instance - as in deltastic.
+3. **No third parties at runtime.** No CDNs, external fonts, analytics, error reporting or telemetry. Everything is
+   bundled, so the app also works offline.
+4. **Stream, never hold.** Input files are never read as a whole, neither into memory nor into the DOM. Memory grows
+   with the **hits** (the rows of the record asked for), not with the input: 365 GB of input and 365 hits must cost
+   about as much memory as 1 GB and 365 hits. A step that needs a whole file in memory is a design bug.
+5. **Permissive licenses only** for dependencies (MIT, BSD, ISC, Apache-2.0). Check the license before adding a
+   package, and check that it runs in a Web Worker (no DOM access). overthyme itself is **Apache-2.0** (`LICENSE`,
+   `NOTICE`). The build ships the license texts of all bundled dependencies and fails on a non-permissive one (as in
+   deltastic: `scripts/third-party-licenses.mjs`).
+6. **Synthetic test data only.** Fixtures and benchmark files are hand-written or generated; never commit real
+   customer, company or personal data.
+
+## Stack
+
+As in deltastic:
+
+- **TypeScript** (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `erasableSyntaxOnly`), **Vite**,
+  **React**, **npm**, Node.js 24 (`.nvmrc`). Imports use explicit `.ts` / `.tsx` extensions, so Node runs `core/`
+  directly (type stripping, see `bench/`).
+- **Vitest** for unit tests (`*.test.ts` next to the code, Node environment), **Playwright** (Chromium) for end-to-end
+  tests in `e2e/` against the production build, ESLint (flat config) + Prettier (120 columns, single quotes; Markdown
+  is formatted by hand and excluded), axe for accessibility.
+- No runtime dependencies besides React. Parsers are our own (streaming, resumable at any chunk boundary, positioned
+  errors), as in deltastic.
+
+## Code from deltastic
+
+overthyme starts by **copying** what it shares with deltastic, not by depending on it: both are young, and a shared
+package would freeze APIs that are still moving. Candidates (paths in deltastic):
+
+| What                                                     | From deltastic                                         |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| Vite config: CSP `<meta>`, base path, official switch    | `vite.config.ts`, `src/ui/official.ts`                 |
+| license check and `THIRD-PARTY-LICENSES.txt`             | `scripts/third-party-licenses.mjs`                     |
+| `TaskContext` (checkpoint / progress / cancel)           | `src/core/model/task.ts`                               |
+| worker protocol: typed requests, dispatcher, client      | `src/worker/`                                          |
+| decoding (BOM, strict UTF-8, windows-1252), line splitting | `src/core/formats/text/`                             |
+| CSV tokenizer (streaming, resumable)                     | `CsvTokenizer` in `src/core/reformat/csv.ts`           |
+| JSON lexer (streaming, exact numbers)                    | `src/core/reformat/json.ts`                            |
+| 53-bit string hashes                                     | `src/core/model/hash.ts`                               |
+| design tokens, light / dark, theme toggle, a11y patterns | `src/ui/styles.css`, `src/ui/theme.ts`                 |
+| CI, Docker image, nginx headers, Dependabot              | `.github/`, `Dockerfile`, `docker/`                    |
+| e2e: privacy / CSP, accessibility, no sideways scrolling | `e2e/`                                                 |
+
+Copy the code with its tests, adapt names (`DELTASTIC_*` -> `OVERTHYME_*`), and say in the commit message where it
+came from. Same author and license, so no extra attribution is needed. If both projects keep fixing the same
+module, revisit extracting it into a shared package (e.g. `@fabelhaft-io/streamkit`).
+
+## Commands
+
+None yet. Planned, as in deltastic: `npm run dev`, `npm run build` (`OVERTHYME_BASE=/overthyme/`,
+`OVERTHYME_OFFICIAL=true` for the official instance), `npm run preview`, `npm test`, `npm run test:e2e`,
+`npm run typecheck`, `npm run lint`, `npm run format`, `npm run licenses:check`, `npm run bench` (scan throughput,
+see "Limits & performance"). Before pushing: `npm run lint && npm run typecheck && npm test && npm run build &&
+npm run test:e2e` - the same steps CI runs.
+
+## Architecture
+
+```
+files (many) -> scheduler -> worker pool -> per file: chunks -> prefilter -> candidate records -> parse -> key check
+                                                                                                        |
+views / export <- versions + field diffs <- order by timestamp <- hits (small) <------------------------/
+```
+
+```
+src/
+  core/                 # framework-free, no DOM: runs in the workers, in tests and (later) in a CLI
+    model/              # TaskContext, Hit, Version, FieldChange, hashes
+    formats/            # decoding, line splitting; csv/: tokenizer, header; jsonl/: one object per line;
+                        #   json/: records of a large array (streaming lexer)
+    scan/               # prefilter (byte search for the key value), record boundaries, key check -> Hit[]
+    history/            # timestamp parsing, ordering, versions (consecutive distinct records), field diffs,
+                        #   presence in snapshot mode
+    limits.ts           # hit budget, chunk size, pool size (measured with bench/)
+  worker/               # protocol, dispatcher, client (from deltastic); scan.ts: the scan worker
+  ui/                   # React: folder / file drop, record form (key column, value, timestamp), progress, views
+e2e/                    # Playwright tests against the production build
+bench/                  # generators for large synthetic files (written to bench/out/, git-ignored) + throughput
+test/fixtures/<format>/ # small synthetic file sets plus the expected history
+```
+
+- `core/` must not import from `ui/` or touch the DOM; keep it usable from Node.
+- Scanning runs in **workers**; the main thread only renders and collects hits.
+
+### Input
+
+- A **folder** dropped onto the page (`DataTransferItem.webkitGetAsEntry`, all browsers; `readEntries` returns
+  batches - call it until it returns none) or chosen with `<input webkitdirectory>`, or single files. The files
+  stay `File` objects: references to the disk, read with `file.slice()` / `file.stream()`, never copied.
+- Files are listed with name, size and modification date before anything is read; the user can exclude some.
+- **Columns come from the first file's header** (CSV) or first record (JSON): the key column and the timestamp
+  column are picked from a list. Other files are matched **by column name**; a file without the key column is
+  reported and skipped, not silently ignored. The key value is typed in; several values (one per line) are searched
+  in the same pass.
+
+### Scan
+
+- **Worker pool**: `navigator.hardwareConcurrency - 1` workers (at least 1, at most 8, measured), each scanning one
+  file at a time; the scheduler hands out files largest first, so the last file isn't a big one. Each worker
+  streams its file in chunks (start with 4 MiB, measured), carrying the unfinished last record over to the next
+  chunk.
+- **Prefilter on bytes**: the key value is encoded once into the file's encoding (UTF-8 / windows-1252 / UTF-16 by
+  its BOM); each chunk is searched for those bytes (`Uint8Array.indexOf` on the first byte, then compare). Only
+  around a hit is a record cut out (back to the previous record start, forward to the next end) and parsed. Chunks
+  are never decoded to strings as a whole.
+- **Key check**: the parsed record's key field must **equal** the value (after the record form's options: trim,
+  ignore case) - the prefilter only finds candidates (`47` is inside `4711`, or in another column).
+- **Record boundaries**: a line is a record unless the CSV has newlines inside quoted fields. The scanner tracks
+  quote parity per chunk; a file with quoted newlines is scanned with the full `CsvTokenizer` instead (slower, still
+  streaming). To be decided by measuring: see `PLAN.md`, "Open decisions".
+- **Hits** go to the main thread in throttled batches (at most every ~100 ms): file, byte offset, line number and the
+  record's fields as strings. A hit budget (`limits.ts`) stops the scan with a message if the key value matches
+  too many rows ("is this really a key?"), instead of running out of memory.
+- **Progress** is bytes read of bytes total, per file and in all, with a throughput (MB/s) and an estimate of the
+  time left. **Cancel** terminates the workers (frees their memory at once); hits found so far stay visible.
+
+### History
+
+- **Order**: by the timestamp column, parsed per value (ISO 8601 with or without time / zone, `dd.mm.yyyy`
+  `[hh:mm[:ss]]`, Unix seconds / milliseconds; the format is detected from the first values and can be overridden);
+  ties by file order, then row order. Without a timestamp column: file order (name, natural sort - `2026-01-02.csv`,
+  `export_9` before `export_10`) or modification date, chosen by the user.
+- **Snapshots or change log** (a setting): in snapshot mode every file is one moment, and a file without the record
+  means it was **absent** then (shown as "removed" / "back again"); in change-log mode absence means nothing.
+- **Versions**: consecutive hits with the same fields (after the options: ignored columns, e.g. the timestamp
+  itself or an export date; whitespace; case) are one version with a time range ("2026-01-02 - 2026-03-13,
+  71 files"). Each version lists the field changes from the previous one (old -> new), like deltastic's change
+  list. A file with several hits for the key in snapshot mode is reported (duplicate key) and all hits are shown.
+
+### Views
+
+- **Timeline**: one entry per version, newest or oldest first, with its time range and its field changes.
+- **Table**: one row per version (or per hit), one column per field, changed cells highlighted - windowed in both
+  directions as in deltastic.
+- **Field history**: the values of one field over time; numbers as a step chart (own canvas drawing, as in
+  deltastic - no chart library).
+- **Hits**: every match with its file and line, for checking.
+- **Export**: versions and hits as CSV and JSON.
+
+### Worker protocol
+
+As in deltastic (plain `postMessage`, typed request map, page vs. work priorities, throttled progress,
+transferables, a request fails as `superseded` / `cancelled` / `failed` / `crashed`), extended by the pool: the
+scheduler on the main thread owns the file queue and one client per worker; a worker answers one `scanFile`
+request per file and posts hit batches as progress events.
+
+## Limits & performance
+
+Target: **365 files of 1 GB each** (365 GB) scanned in the time the disk needs to deliver them - the scan must be
+I/O-bound on a local SSD, not CPU-bound. Nothing is measured yet: the numbers in the README are estimates.
+
+- **Throughput first**: before building views, measure in Chromium how fast `file.stream()` / `file.slice()` read
+  with 1, 2, 4, 8 workers and with the prefilter on (`bench/`, synthetic files in `bench/out/`). That decides chunk
+  size, pool size and whether the prefilter must avoid `indexOf`.
+- **No per-file size limit** for scanning: offsets are plain numbers (exact up to 2^53), never `Uint32` - files
+  over 4 GiB must work.
+- **Hit budget**: hits are kept with their fields; at ~1 KB per hit, 1 M hits are ~1 GB. The limit is set by
+  measuring, with a message that says what to do (more specific key, fewer files).
+- **Background tabs**: browsers throttle timers in background tabs; the scan must not depend on `setTimeout`
+  ticks in the workers. Tell the user to keep the tab open (not necessarily in front) - measure what Chromium and
+  Firefox actually do.
+- **Network shares**: reading from a mapped drive works like a local file but at network speed; the progress
+  shows MB/s so the user sees why.
+
+## Accessibility and design
+
+As in deltastic: WCAG 2.1 AA checked with axe in the e2e tests (every view, light and dark, phone width), every
+control a `button` or form control, changes never shown by colour alone (symbols), light / dark following the
+system with a header toggle, design tokens in `ui/styles.css`, system fonts only, one breakpoint (`40rem`), no page
+scrolls sideways on a phone.
+
+**Brand**: open (see `PLAN.md`). Idea: a sprig of thyme as the logo - the stem is the timeline, each leaf a
+version; colours from the plant (sage green for the leaves, lilac for the flowers) instead of deltastic's red /
+blue, so the two tools are related but distinct.
+
+## Hosting & release
+
+As in deltastic: GitHub Actions CI (lint, typecheck, unit tests, build with license check, e2e) on pushes to `main`,
+`v*` tags and pull requests; actions pinned to a commit SHA; GitHub Pages (`fabelhaft-io.github.io/overthyme/`)
+and the Docker image (`ghcr.io/fabelhaft-io/overthyme`, unprivileged nginx on port 8080) **only for a `v*` tag**.
+The imprint, privacy policy and Ko-fi support link only in the official build (`OVERTHYME_OFFICIAL`, set in
+`ci.yml` only when the repository is `fabelhaft-io/overthyme`). A new ghcr.io package starts private: make it
+public after the first publish.
+
+## Not now (roadmap)
+
+- An **index** in the Origin Private File System (per file: key hash -> byte offsets), built in a first full scan,
+  so later queries for other keys read only the matching lines.
+- Keeping access to a folder across reloads (File System Access API handles in IndexedDB; Chromium only).
+- Excel (`.xlsx`) and XML inputs.
+- Database sources (SQL Server temporal tables): they need a server, so not in this app (principle 1).
+- A CLI on top of `core/`.
+
+## Naming
+
+The project is called `overthyme` (lowercase in code, package names, URLs and images; "overthyme" in texts) - a pun
+on "over time". Tagline: "How one record changed over time - across hundreds of files, in your browser." Check
+that `overthyme` is free on npm before publishing anything under it.
