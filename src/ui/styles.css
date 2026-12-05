@@ -1016,3 +1016,220 @@ textarea:focus {
   font-size: var(--text-s);
   overflow-wrap: anywhere;
 }
+
+.callout.provisional {
+  border-style: dashed;
+}
+
+.history-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.view-tabs button {
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  background: transparent;
+  color: inherit;
+  padding: 0.3rem 0.8rem;
+}
+
+.view-tabs button[aria-selected='false']:hover {
+  color: var(--accent-text);
+}
+
+.view-tabs button[aria-selected='true'] {
+  background: var(--surface);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.toolbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-bottom: var(--space-2);
+}
+
+.segmented {
+  display: inline-flex;
+}
+
+.segmented button {
+  background: transparent;
+  color: var(--fg);
+  border-radius: 0;
+  padding: 0.25rem 0.8rem;
+  font-size: var(--text-m);
+}
+
+.segmented button:first-child {
+  border-radius: var(--radius-m) 0 0 var(--radius-m);
+}
+
+.segmented button:last-child {
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  border-left: none;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--button-pressed);
+  font-weight: 600;
+}
+
+.export-menu {
+  position: relative;
+  font-size: var(--text-m);
+}
+
+.export-menu summary {
+  cursor: pointer;
+  padding: 0.25rem 0.8rem;
+  border: 1px solid var(--button-border);
+  border-radius: var(--radius-m);
+  background: var(--button-bg);
+  list-style-position: inside;
+}
+
+.export-menu summary:hover {
+  background: var(--hover);
+  border-color: var(--hover);
+  color: var(--hover-fg);
+}
+
+.export-menu .menu {
+  position: absolute;
+  right: 0;
+  z-index: 2;
+  margin-top: var(--space-1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+  white-space: nowrap;
+}
+
+.export-menu .menu button {
+  text-align: left;
+  font-size: var(--text-m);
+  padding: 0.25rem 0.8rem;
+}
+
+.history-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.hint.keys {
+  margin: 0;
+}
+
+kbd {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.version.current {
+  background: var(--surface);
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.version:focus {
+  outline: none;
+}
+
+.version:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.show-more {
+  margin: 0;
+  font-size: var(--text-m);
+}
+
+.table-scroll.windowed td {
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25rem;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.table-scroll.windowed tr.spacer td {
+  padding: 0;
+  border: none;
+}
+
+.table-scroll td.changed {
+  background: var(--bg-b);
+  font-weight: 600;
+}
+
+.table-scroll tr.removed td,
+.table-scroll tr.absent td {
+  color: var(--muted);
+}
+
+.table-scroll tr.current td {
+  box-shadow:
+    inset 0 2px 0 var(--accent),
+    inset 0 -2px 0 var(--accent);
+}
+
+.records h4 {
+  font-size: var(--text-base);
+  margin: 0 0 var(--space-2);
+}
+
+.field-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.field-history .hint {
+  margin: 0;
+}
+
+.field-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.chart {
+  min-width: 0;
+}
+
+.chart canvas {
+  display: block;
+}

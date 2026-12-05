@@ -1,4 +1,4 @@
-import type { History, HistoryMode, Observation } from '../../core/history/history.ts';
+import type { History, HistoryMode, Observation, Version } from '../../core/history/history.ts';
 import { dateInName } from '../../core/history/timestamp.ts';
 import { formatNumber } from '../format.ts';
 
@@ -48,4 +48,25 @@ export function spanLabel(
   }
   const unit = mode === 'snapshots' ? 'files' : 'records';
   return `${start} – ${timeLabel(last, mode, paths)} · ${formatNumber(count)} ${unit}`;
+}
+
+export const KIND_WORDS: Record<Version['kind'], string> = {
+  first: 'first seen',
+  changed: 'changed',
+  removed: 'gone',
+  back: 'back again',
+  absent: 'not there yet',
+};
+
+/** A value as shown: empty values are visible. */
+export function show(value: string | null): string {
+  return value === null ? '∅' : value === '' ? '""' : value;
+}
+
+export type Order = 'oldest' | 'newest';
+
+/** Indexes 0..count-1 in display order. */
+export function displayOrder(count: number, order: Order): number[] {
+  const indexes = Array.from({ length: count }, (_, index) => index);
+  return order === 'newest' ? indexes.reverse() : indexes;
 }

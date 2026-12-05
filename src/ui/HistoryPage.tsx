@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import type { Inspection } from '../core/formats/inspect.ts';
 import { LIMITS } from '../core/limits.ts';
 import { inspectFile } from '../core/scan/read.ts';
 import { DropZone } from './DropZone.tsx';
+import { EXAMPLE_KEY, exampleEntries } from './example.ts';
 import { guessKeyColumn, guessTimestampColumn, type FileEntry } from './files.ts';
 import { FilesPanel } from './FilesPanel.tsx';
 import { formatNumber } from './format.ts';
 import { HistoryView } from './history/HistoryView.tsx';
-import { HitsTable } from './HitsTable.tsx';
 import { RecordForm } from './RecordForm.tsx';
 import { parseValues, type RecordSettings } from './record.ts';
 import { ScanProgress } from './ScanProgress.tsx';
@@ -26,6 +26,8 @@ export function HistoryPage({ onResultShown }: Props) {
   const [inspection, setInspection] = useState<{ path: string; result: Inspection } | null>(null);
   const [settings, setSettings] = useState<RecordSettings>(EMPTY_SETTINGS);
   const { scan, start, cancel, clear } = useScan();
+  // "Try an example": the search starts as soon as the columns are known
+  const [startWhenReady, setStartWhenReady] = useState(false);
 
   const included = useMemo(() => entries.filter((entry) => entry.included), [entries]);
   const first = included[0] ?? null;
@@ -76,6 +78,32 @@ export function HistoryPage({ onResultShown }: Props) {
     setEntries(next);
   };
 
+  const find = () => {
+    if (format !== null) {
+      start(included, {
+        format,
+        delimiter: null,
+        keyField: settings.keyField,
+        values,
+        timestampField: settings.timestampField,
+      });
+    }
+  };
+
+  const startExample = useEffectEvent(find);
+  useEffect(() => {
+    if (startWhenReady && ready) {
+      setStartWhenReady(false);
+      startExample();
+    }
+  }, [startWhenReady, ready]);
+
+  const tryExample = () => {
+    changeFiles(exampleEntries());
+    setSettings({ ...EMPTY_SETTINGS, valuesText: EXAMPLE_KEY });
+    setStartWhenReady(true);
+  };
+
   return (
     <div className="history-page">
       {entries.length === 0 && (
@@ -84,6 +112,12 @@ export function HistoryPage({ onResultShown }: Props) {
           <p>
             Drop in a folder of exports - a year of daily snapshots, a pile of change logs - name the record you care
             about and see every version of it, and what changed from one to the next.
+          </p>
+          <p>
+            <button type="button" className="secondary" onClick={tryExample}>
+              Try an example
+            </button>{' '}
+            <span className="muted">120 daily stock snapshots, made up in your browser</span>
           </p>
         </section>
       )}
@@ -111,21 +145,7 @@ export function HistoryPage({ onResultShown }: Props) {
                 Cancel
               </button>
             ) : (
-              <button
-                type="button"
-                className="primary"
-                disabled={!ready}
-                onClick={() =>
-                  format !== null &&
-                  start(included, {
-                    format,
-                    delimiter: null,
-                    keyField: settings.keyField,
-                    values,
-                    timestampField: settings.timestampField,
-                  })
-                }
-              >
+              <button type="button" className="primary" disabled={!ready} onClick={find}>
                 Find history
               </button>
             )}
@@ -134,8 +154,7 @@ export function HistoryPage({ onResultShown }: Props) {
       )}
       {scan && <ScanProgress scan={scan} />}
       {scan && <Problems scan={scan} />}
-      {scan && scan.phase !== 'scanning' && <HistoryView key={scan.started} scan={scan} />}
-      {scan && <HitsTable scan={scan} />}
+      {scan && <HistoryView key={scan.started} scan={scan} />}
     </div>
   );
 }

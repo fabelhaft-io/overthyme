@@ -15,8 +15,9 @@ test('files are listed, columns come from the first file, and the record is foun
 
   await findHistory(page, '4711');
   await expect(page.getByTestId('scan-progress')).toContainText('7 of 7 files');
-  await expect(page.getByTestId('hits')).toContainText('7 records found');
-  await expect(page.getByTestId('hits').getByRole('row')).toHaveCount(8);
+  await page.getByRole('tab', { name: 'Records found' }).click();
+  await expect(page.getByTestId('records')).toContainText('7 records found');
+  await expect(page.getByTestId('records-table').getByRole('row')).toHaveCount(8);
   await expect(page.locator('.app-header')).toHaveClass(/compact/);
 });
 
@@ -28,7 +29,7 @@ test('files can be left out, and a file without the key column is reported', asy
   await expect(page.getByTestId('files-panel')).toContainText('3 files');
   await expect(page.getByTestId('files-panel')).toContainText('(1 left out)');
   await findHistory(page, '4711');
-  await expect(page.getByTestId('hits')).toContainText('2 records found');
+  await expect(page.getByTestId('history-summary')).toContainText('2 records in 2 files');
   await expect(page.getByTestId('problems')).toContainText('other.csv: no column "sku"');
 });
 
@@ -42,7 +43,7 @@ test('dropped files are searched like chosen ones', async ({ page }) => {
   });
   await expect(page.getByTestId('files-panel')).toContainText('2 files');
   await findHistory(page, '4711');
-  await expect(page.getByTestId('hits')).toContainText('2 records found');
+  await expect(page.getByTestId('history-summary')).toContainText('2 records in 2 files');
 });
 
 test('JSON Lines are searched by a path', async ({ page }) => {
@@ -56,8 +57,8 @@ test('JSON Lines are searched by a path', async ({ page }) => {
   await expect(page.getByLabel('Key column')).toHaveValue('item.sku');
   await expect(page.getByLabel('Timestamp column')).toHaveValue('at');
   await findHistory(page, '4711');
-  await expect(page.getByTestId('hits')).toContainText('2 records found');
-  await expect(page.getByTestId('hits')).toContainText('1.5');
+  await expect(page.getByTestId('history-summary')).toHaveText('2 versions · 2 records in 2 files');
+  await expect(page.getByTestId('timeline')).toContainText('item.price 1 → 1.5');
 });
 
 test('a key value that matches too many records stops the search with a message', async ({ page }) => {

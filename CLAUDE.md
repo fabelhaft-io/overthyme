@@ -14,13 +14,14 @@ It is a sibling of **deltastic** (`../deltastic`, `fabelhaft-io/deltastic`), whi
 Same author, same license, same principles and stack: where this file says "as in deltastic", deltastic's
 `CLAUDE.md` is the reference and its code may be copied (see "Code from deltastic").
 
-**Current state: M3 (history).** Files or a folder are dropped or chosen, listed (some can be left out), the
-first file gives the columns (CSV header or JSON Lines paths), and a key column, key value(s) and timestamp column
-are searched for by a pool of workers - with progress, cancel, the hit limit and failed files reported. Once the
-scan is over, each key value's history is shown as a timeline of versions with their field changes; the options
-(snapshots or change log, file order, timestamp format, ignored columns, spaces, case) recompute it at once. The
-records found are listed below with their file and line. Not yet: the version table, field chart, export and
-results during the scan (M4), JSON arrays (M5). Follow the stack and layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
+**Current state: M4 (views and export).** Files or a folder are dropped or chosen (or "Try an example" makes a
+synthetic set in the browser), listed (some can be left out), the first file gives the columns (CSV header or JSON
+Lines paths), and a key column, key value(s) and timestamp column are searched for by a pool of workers - with
+progress, cancel, the hit limit and failed files reported. Each key value's history is shown as it is found
+(provisional until the scan ends): a timeline, a version table, a field history with a step chart and the records
+found, in either order, with `n` / `p` through the versions and export as CSV / JSON; the options (snapshots or
+change log, file order, timestamp format, ignored columns, spaces, case) recompute it at once. Not yet: JSON arrays
+(M5), the brand (M6). Follow the stack and layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
 work is in `PLAN.md` (local, git-ignored - it may not exist in every clone).
 
 ## Principles (don't break these)
@@ -77,6 +78,7 @@ package would freeze APIs that are still moving. Candidates (paths in deltastic)
 | JSON lexer (streaming, exact numbers)                    | `src/core/reformat/json.ts`                            |
 | 53-bit string hashes                                     | `src/core/model/hash.ts`                               |
 | design tokens, light / dark, theme toggle, a11y patterns | `src/ui/styles.css`, `src/ui/theme.ts`                 |
+| canvas sizing, download, tabs keys, `n` / `p`, element height (copied in M4) | `src/ui/analysis/canvas.ts`, `src/ui/download.ts`, `src/ui/tabs.ts`, `src/ui/useChangeKeys.ts`, `src/ui/text/useElementHeight.ts` |
 | CI, Docker image, nginx headers, Dependabot              | `.github/`, `Dockerfile`, `docker/`                    |
 | e2e: privacy / CSP, accessibility, no sideways scrolling | `e2e/`                                                 |
 
@@ -135,9 +137,12 @@ src/
   worker/               # protocol.ts (scan request, hit / progress / done / failed events), scan.ts (the worker),
                         #   pool.ts (workers, queue largest first, crash handling)
   ui/                   # React: DropZone + files.ts (folder walk, guesses), FilesPanel, RecordForm + record.ts,
-                        #   useScan (pool state, throttled renders), ScanProgress, HitsTable, HistoryPage;
-                        #   history/: HistoryView (per key value: options -> buildHistory), HistoryOptions,
-                        #   Timeline, labels.ts
+                        #   useScan (pool state, throttled renders, revision), ScanProgress, HistoryPage,
+                        #   example.ts ("Try an example"), WindowedTable, canvas.ts / download.ts / tabs.ts /
+                        #   useChangeKeys.ts / useElementHeight.ts (from deltastic);
+                        #   history/: HistoryView (per key value: options -> buildHistory, tabs, export, n / p),
+                        #   HistoryOptions, Timeline, Tables (versions, records), FieldChart + series.ts,
+                        #   export.ts, labels.ts
 e2e/                    # Playwright tests against the production build
 bench/                  # generators for large synthetic files (written to bench/out/, git-ignored) + throughput
 test/fixtures/<format>/ # small synthetic file sets plus the expected history
@@ -212,13 +217,32 @@ page and again whenever an option changes (cheap: the hits are bounded by the hi
 
 ### Views
 
-- **Timeline**: one entry per version, newest or oldest first, with its time range and its field changes.
-- **Table**: one row per version (or per hit), one column per field, changed cells highlighted - windowed in both
-  directions as in deltastic.
-- **Field history**: the values of one field over time; numbers as a step chart (own canvas drawing, as in
-  deltastic - no chart library).
-- **Hits**: every match with its file and line, for checking.
-- **Export**: versions and hits as CSV and JSON.
+`ui/history/HistoryView.tsx`: per key value (a select when several were searched), the options, then four views in
+ARIA tabs (arrow keys / Home / End), an order toggle (oldest / newest first) and an export menu.
+
+- **While the scan runs** the history is built from what was found so far and marked provisional: files not yet
+  done count as not scanned (they say nothing). `useScan` changes `hits` and `status` in place and counts a
+  `revision` for every change that matters (hits, a file done or failed, the phase - not progress), which the view
+  memoizes on.
+- **Timeline**: one entry per version with its time range (timestamps as written, else the date in the file name,
+  else the file name), the kind (symbol and word - never colour alone), the first version's fields and every later
+  version's changes, and where it was first seen. 500 entries, then "Show more" (the table has all).
+- **Table** and **Records found**: `WindowedTable` renders only the visible rows between two spacer rows, with a
+  fixed row height (28 px, cells don't wrap). The hit budget bounds the rows, so 200,000 x 28 px stays below the
+  heights browsers allow and the scrollbar is never scaled - simpler than deltastic's windowing. Changed cells:
+  background, bold, and a hidden "changed from X to" for screen readers.
+- **Field history**: one field (default: the one that changes most, numbers first); if all its values are numbers
+  a step chart on a canvas (`ui/canvas.ts` from deltastic; by time if every observation has one in order, else
+  evenly; gaps where the record is absent; ticks on 1 / 2 / 5 steps), always the runs of values below (the
+  accessible form of the chart). Numbers: `12.50`, `1,5`, `1e3` - not `1.234,50` or units.
+- **`n` / `p`** step through the versions in display order (timeline: focused; table: marked and scrolled to); in
+  the other views they switch to the timeline.
+- **Export** (`export.ts`): versions (one row each: kind, from, to, count, source, every field, changes) or records
+  (file, line, fields) as CSV (RFC 4180, CRLF, with a BOM) or JSON; named `overthyme-<key value>-<kind>.<ext>`;
+  saved as a download from a blob URL - nothing leaves the machine.
+- **Try an example** (`example.ts`): 120 daily snapshots of 240 articles made in the browser with a seeded random
+  generator (nothing shipped or fetched); article 4711 changes stock and price, is gone for ten days, comes back at
+  a new price and is discontinued. The search starts by itself once the columns are known.
 
 ### Worker protocol
 

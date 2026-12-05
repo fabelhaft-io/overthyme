@@ -77,3 +77,116 @@ test('several key values: one history each', async ({ page }) => {
   await history.getByRole('combobox', { name: 'Record', exact: true }).selectOption({ label: '4700 (3 records)' });
   await expect(page.getByTestId('history-summary')).toHaveText('1 version · 3 records in 3 files');
 });
+
+test('the version table marks changed cells, and n / p step through the versions', async ({ page }) => {
+  await page.goto('./');
+  await chooseFiles(page, snapshots(7));
+  await findHistory(page, '4711');
+  await page.getByRole('tab', { name: 'Table' }).click();
+  const table = page.getByTestId('version-table');
+  await expect(table.getByRole('row')).toHaveCount(4);
+  await expect(table.locator('td.changed')).toHaveText(['changed from 12.50 to 13.00', 'changed from 40 to 0']);
+
+  await page.getByRole('button', { name: 'Newest first' }).click();
+  await expect(table.getByRole('row').nth(1)).toContainText('changed from 40 to 0');
+  await page.keyboard.press('n');
+  await expect(table.locator('tr[aria-current="true"]')).toContainText('2026-01-06');
+  await page.keyboard.press('n');
+  await expect(table.locator('tr[aria-current="true"]')).toContainText('2026-01-04');
+
+  await page.getByRole('tab', { name: 'Timeline' }).click();
+  await page.getByRole('button', { name: 'Oldest first' }).click();
+  await page.keyboard.press('p');
+  const current = page.getByTestId('timeline').locator('li[aria-current="true"]');
+  await expect(current).toContainText('first seen');
+  await expect(current).toBeFocused();
+});
+
+test('tabs switch with the arrow keys', async ({ page }) => {
+  await page.goto('./');
+  await chooseFiles(page, snapshots(3));
+  await findHistory(page, '4711');
+  await page.getByRole('tab', { name: 'Timeline' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Table' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Table' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  await expect(page.getByTestId('records')).toBeVisible();
+});
+
+test('field history: a step chart for numbers, and every value with when it held', async ({ page }) => {
+  await page.goto('./');
+  await chooseFiles(page, snapshots(7));
+  await findHistory(page, '4711');
+  await page.getByRole('tab', { name: 'Field history' }).click();
+  const view = page.getByTestId('field-history');
+  // price and stock change once each: the first of them
+  await expect(view.getByRole('combobox', { name: 'Field' })).toHaveValue('price');
+  await expect(view.getByRole('img')).toHaveAttribute('aria-label', /price over time.*from 12\.5 to 13/);
+  await expect(page.getByTestId('field-values').getByRole('row')).toHaveCount(3);
+  await view.getByRole('combobox', { name: 'Field' }).selectOption('name');
+  await expect(view.getByRole('img')).toHaveCount(0);
+  await expect(view).toContainText('Not all values are numbers');
+});
+
+test('exports versions and records as CSV and JSON', async ({ page }) => {
+  await page.goto('./');
+  await chooseFiles(page, snapshots(4));
+  await findHistory(page, '4711');
+  const save = async (name: string) => {
+    await page.getByText('Export', { exact: true }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name }).click();
+    const file = await download;
+    const stream = await file.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) {
+      chunks.push(chunk as Buffer);
+    }
+    return { name: file.suggestedFilename(), text: Buffer.concat(chunks).toString('utf8') };
+  };
+  const versions = await save('Versions as CSV');
+  expect(versions.name).toBe('overthyme-4711-versions.csv');
+  expect(versions.text.split('\r\n')[0]).toBe(
+    '﻿version,kind,from,to,files,source,sku,name,price,stock,updated_at,changes',
+  );
+  expect(versions.text).toContain('price: 12.50 -> 13.00');
+  const records = await save('Records as JSON');
+  expect(records.name).toBe('overthyme-4711-records.json');
+  expect((JSON.parse(records.text) as { records: unknown[] }).records).toHaveLength(4);
+});
+
+test('"Try an example" makes files in the browser and shows the history of 4711', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try an example' }).click();
+  await expect(page.getByTestId('files-panel')).toContainText('120 files');
+  await page
+    .getByTestId('scan-progress')
+    .getByText(/^Searched/)
+    .waitFor();
+  await expect(page.getByTestId('history-summary')).toHaveText('6 versions · 110 records in 110 files of 120');
+  const timeline = page.getByTestId('timeline');
+  await expect(timeline).toContainText('stock 40 → 12');
+  await expect(timeline).toContainText('price 2,49 → 2,79');
+  await expect(timeline).toContainText('gone');
+  await expect(timeline).toContainText('status active → discontinued');
+});
+
+test('while the search runs, the history found so far is shown as provisional', async ({ page }) => {
+  await page.goto('./');
+  // one large file, so the search takes a moment
+  const rows = Array.from({ length: 400_000 }, (_, index) => `${index},Article ${index},5.00`).join('\n');
+  await chooseFiles(page, [
+    textFile('a.csv', 'sku,name,price\n4711,Mug,1\n'),
+    textFile('b.csv', `sku,name,price\n${rows}\n`),
+  ]);
+  await page.getByLabel('Key value').fill('4711');
+  await page.getByRole('button', { name: 'Find history' }).click();
+  await expect(page.getByTestId('provisional')).toBeVisible();
+  await page
+    .getByTestId('scan-progress')
+    .getByText(/^Searched/)
+    .waitFor();
+  await expect(page.getByTestId('provisional')).toBeHidden();
+  await expect(page.getByTestId('history-summary')).toContainText('2 records in 2 files');
+});

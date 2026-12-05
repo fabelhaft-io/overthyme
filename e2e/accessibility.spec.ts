@@ -40,9 +40,32 @@ for (const scheme of ['light', 'dark'] as const) {
       await expectNoViolations(page);
     });
 
-    test('the start page on a phone', async ({ page }) => {
+    test('every view of a history, and the export menu', async ({ page }) => {
+      await page.goto('./');
+      await chooseFiles(page, snapshots(7));
+      await findHistory(page, '4711');
+      for (const view of ['Timeline', 'Table', 'Field history', 'Records found']) {
+        await page.getByRole('tab', { name: view }).click();
+        await expectNoViolations(page);
+      }
+      await page.getByRole('tab', { name: 'Timeline' }).click();
+      await page.keyboard.press('n');
+      await page.getByText('Export', { exact: true }).click();
+      await page.getByText('Ignore columns').click();
+      await expectNoViolations(page);
+    });
+
+    test('the start page and a history on a phone', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 740 });
       await page.goto('./');
+      await expectNoViolations(page);
+      await page.getByRole('button', { name: 'Try an example' }).click();
+      await page
+        .getByTestId('scan-progress')
+        .getByText(/^Searched/)
+        .waitFor();
+      await expectNoViolations(page);
+      await page.getByRole('tab', { name: 'Table' }).click();
       await expectNoViolations(page);
     });
 

@@ -88,13 +88,20 @@ test.describe('control: with the CSP bypassed', () => {
   });
 });
 
-test('searching files works under the CSP, without any violation and without requests', async ({ page }) => {
+test('searching, every view and an export work under the CSP, without violations or requests', async ({ page }) => {
   await page.goto('./');
   const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
   await chooseFiles(page, snapshots(5));
   await findHistory(page, '4711');
-  await expect(page.getByTestId('hits')).toContainText('5 records found');
+  await expect(page.getByTestId('history-summary')).toContainText('5 records in 5 files');
+  for (const view of ['Table', 'Field history', 'Records found', 'Timeline']) {
+    await page.getByRole('tab', { name: view }).click();
+  }
+  await page.getByText('Export', { exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Versions as CSV' }).click();
+  expect((await download).suggestedFilename()).toBe('overthyme-4711-versions.csv');
   expect(await violations(page)).toEqual([]);
   expect(requests.filter((url) => !url.startsWith('blob:') && !url.startsWith('data:'))).toEqual([]);
 });

@@ -23,6 +23,8 @@ export interface ScanState {
   status: FileStatus[];
   hits: FoundHit[];
   spec: PoolSpec;
+  /** counts every change of `hits`, of a file's outcome and of `phase` (changed in place): views memoize on it */
+  revision: number;
   bytesTotal: number;
   bytesDone: number;
   /** `performance.now()` at the start and, once over, at the end */
@@ -55,6 +57,7 @@ export function useScan() {
       const current = state.current;
       if (current && current.phase === 'scanning') {
         current.phase = phase;
+        current.revision++;
         current.ended = performance.now();
       }
       render();
@@ -71,6 +74,7 @@ export function useScan() {
         status: files.map(() => ({ state: 'waiting' })),
         hits: [],
         spec,
+        revision: 0,
         bytesTotal: files.reduce((sum, entry) => sum + entry.file.size, 0),
         bytesDone: 0,
         started: performance.now(),
@@ -81,6 +85,9 @@ export function useScan() {
         const size = files[file]?.file.size ?? 0;
         scan.bytesDone += bytesRead(next, size) - bytesRead(scan.status[file] as FileStatus, size);
         scan.status[file] = next;
+        if (next.state !== 'scanning') {
+          scan.revision++;
+        }
       };
       pool.current = startPool(
         files.map((entry) => ({ blob: entry.file, name: entry.file.name })),
@@ -91,6 +98,7 @@ export function useScan() {
             for (const hit of hits) {
               scan.hits.push({ ...hit, file });
             }
+            scan.revision++;
             if (scan.hits.length > LIMITS.hits) {
               stop('budget');
             }
@@ -106,6 +114,7 @@ export function useScan() {
           },
           onFinished() {
             scan.phase = 'done';
+            scan.revision++;
             scan.ended = performance.now();
             pool.current = null;
             render();
