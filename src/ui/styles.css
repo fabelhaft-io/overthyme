@@ -1,0 +1,691 @@
+/* system fonts only: no external fonts (CLAUDE.md, principle 3) */
+/* light by default; dark when data-theme says so (src/ui/theme.ts: the header toggle, else the system) */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #1b1f24;
+  --muted: #57606a;
+  --border: #d0d7de;
+  --surface: #f6f8fa;
+  /* two colours only (besides greys): red #ef5b5b (brand, accent, side A) and blue #508991 (side B). Exact
+     where no text sits on them (--accent: outlines, focus, charts, 3.3:1 on white); where white text sits on the
+     red, the closest shade with 4.5:1 (--accent-fill, #ef5b5b 16 % darker); as text, shades with 4.5:1 */
+  --accent: #ef5b5b;
+  --accent-fill: #c94c4c;
+  --accent-fill-fg: #ffffff;
+  --accent-text: #b24444;
+  /* links: the red, as light as 4.5:1 allows on --bg and --surface */
+  --link: #c24a4a;
+  /* buttons are grey; the red (--accent-fill, white text) only on hover */
+  --button-bg: #e6e6e6;
+  --button-border: #cfcfcf;
+  --button-pressed: #c4c4c4;
+  --hover: #c94c4c;
+  --hover-fg: #ffffff;
+  /* change colours: blue / red, never green / red, and never by colour alone */
+  --same: #417076;
+  --changed: #b24444;
+  --error: #b24444;
+  /* diff sides as text: A (original) red, B (changed) blue - 4.5:1 on --bg, --surface, --bg-a and --bg-b */
+  --changed-a: #b24444;
+  --changed-b: #417076;
+  /* line / cell backgrounds; words and values: much stronger, so they stand out of their line. The exact colours
+     mixed into the page background, so every shade keeps their hue (light: red 12 % / 50 %, the paler blue
+     18 % / 60 %; dark: red 25 % / 67 %, blue 25 % / 75 % - the words as strong as 4.5:1 for --fg on them allows) */
+  --bg-a: #fdebeb;
+  --bg-b: #e0eaeb;
+  --word-a: #f7adad;
+  --word-b: #96b8bd;
+  /* the red of charts like the icicle */
+  --brand: #ef5b5b;
+  /* the wordmark's gradient: coral (the red of the palette) to magenta, its own colours (large bold text: 3:1 is
+     enough - #ef5b5b 3.3:1, #c0307f 5.3:1 on white) */
+  --wordmark-from: #ef5b5b;
+  --wordmark-to: #c0307f;
+  --ruler-window: rgba(87, 96, 106, 0.22);
+  /* search hits: grey, so they never look like a change */
+  --hit: #d9d9d9;
+  --hit-current: #b0b0b0;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, monospace;
+  /* the main button (Compare) is --accent-fill with white text; on hover a darker shade */
+  --accent-hover: #a74040;
+  --accent-hover-fg: #ffffff;
+  --shadow: 0 1px 2px rgba(31, 35, 40, 0.06), 0 1px 3px rgba(31, 35, 40, 0.08);
+
+  /* design tokens: one spacing scale, one type scale, a few radii, one control height */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --text-xs: 0.75rem;
+  --text-s: 0.8125rem;
+  --text-m: 0.875rem;
+  --text-base: 1rem;
+  --text-l: 1.25rem;
+  --radius-s: 0.25rem;
+  --radius-m: 0.375rem;
+  --radius-l: 0.5rem;
+  --control-height: 2rem;
+  --duration: 120ms;
+
+  font-family: var(--sans);
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  /* a dark grey, not black: text colours keep 4.5:1 on --bg and --surface */
+  --bg: #242424;
+  --fg: #e6edf3;
+  --muted: #b4bcc4;
+  --border: #474747;
+  --surface: #2e2e2e;
+  --accent: #ef5b5b;
+  --accent-fill: #c94c4c;
+  --accent-fill-fg: #ffffff;
+  --accent-text: #f38787;
+  --link: #f06a6a;
+  --button-bg: #3d3d3d;
+  --button-border: #4d4d4d;
+  --button-pressed: #5c5c5c;
+  --hover: #c94c4c;
+  --hover-fg: #ffffff;
+  --same: #85adb3;
+  --changed: #f38787;
+  --error: #f38787;
+  --changed-a: #f38787;
+  --changed-b: #85adb3;
+  /* the exact colours over --bg: lines 25 %, words red 67 % / blue 75 % */
+  --bg-a: #573232;
+  --bg-b: #2f3d3f;
+  --word-a: #ac4949;
+  --word-b: #457076;
+  --ruler-window: rgba(180, 188, 196, 0.25);
+  --hit: #4f4f4f;
+  --hit-current: #666666;
+  --accent-hover: #a74040;
+  --accent-hover-fg: #ffffff;
+  /* 5.6:1 and 5.0:1 on #242424 */
+  --wordmark-from: #f27474;
+  --wordmark-to: #e266ad;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+/* before the script has set data-theme: no white flash for a dark system */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    background: #242424;
+  }
+}
+
+/* --- controls: one look for fields, buttons and focus ------------------------------------------------------- */
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+select,
+textarea,
+input:where([type='text'], [type='search'], :not([type])) {
+  font: inherit;
+  font-size: var(--text-m);
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+}
+
+select,
+input:where([type='text'], [type='search'], :not([type])) {
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+}
+
+select:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+/* text fields: one border, in the accent on hover and doubled (border + inset ring, no outline outside it) while
+   focused - the outline of :focus-visible would draw a second line around the field */
+textarea:hover,
+input:where([type='text'], [type='search'], :not([type])):hover {
+  border-color: var(--accent);
+}
+
+textarea:focus,
+input:where([type='text'], [type='search'], :not([type])):focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* the open list of a select: where the browser lets it be styled (customizable select, Chromium), grey with the
+   chosen entry darker and the red (--hover, white text) under the pointer - instead of the system's blue; elsewhere the native list */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  select::picker-icon {
+    color: var(--muted);
+  }
+
+  ::picker(select) {
+    margin-top: var(--space-1);
+    padding: var(--space-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow: var(--shadow);
+  }
+
+  select option {
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-s);
+  }
+
+  select option:checked {
+    background: var(--button-pressed);
+  }
+
+  select option:hover,
+  select option:focus-visible {
+    background: var(--hover);
+    color: var(--hover-fg);
+    outline: none;
+  }
+}
+
+input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+progress {
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+
+button,
+a,
+select,
+textarea,
+input {
+  transition:
+    background-color var(--duration),
+    border-color var(--duration),
+    color var(--duration),
+    box-shadow var(--duration);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--link);
+}
+
+a:hover,
+button.link:not(:disabled):hover {
+  text-decoration-thickness: 2px;
+}
+
+.app {
+  max-width: 100rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.app-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-4);
+}
+
+.app-header h1,
+.app-header .tagline,
+.app-header .privacy {
+  grid-column: 1;
+}
+
+/* top right: the support link (official build only) and the light / dark switch */
+.app-header .header-actions {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* the support link: a small pill, as high as the round switch next to it */
+.header-actions .support {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  height: 2.25rem;
+  box-sizing: border-box;
+  padding: 0 0.85rem;
+  border: 1px solid var(--button-border);
+  border-radius: 999px;
+  background: var(--button-bg);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+  font-size: var(--text-s);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.header-actions .support:hover {
+  background: var(--hover);
+  border-color: var(--hover);
+  color: var(--hover-fg);
+}
+
+/* on a phone just the cup, round like the switch: the tagline keeps its width ("Support" stays in the name) */
+@media (max-width: 40rem) {
+  .header-actions .support {
+    width: 2.25rem;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .header-actions .support-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.app-header h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* the text cut out of a left-to-right gradient, mixed in OKLCH (no muddy middle; sRGB where that isn't supported);
+   plain text colour where colours are forced (high contrast) */
+.wordmark {
+  letter-spacing: -0.01em;
+  background: linear-gradient(90deg, var(--wordmark-from), var(--wordmark-to));
+  background: linear-gradient(90deg in oklch, var(--wordmark-from), var(--wordmark-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (forced-colors: active) {
+  .wordmark {
+    background: none;
+    color: CanvasText;
+  }
+}
+
+.tagline {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+}
+
+/* once a result is shown, the header steps back: smaller, the tagline still below the name */
+.app-header.compact h1 {
+  font-size: var(--text-l);
+}
+
+.app-header.compact .tagline {
+  margin-top: 0;
+  font-size: var(--text-m);
+}
+
+/* the privacy promise, right under the tagline */
+.privacy {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.app-header.compact .privacy {
+  margin-top: 0;
+}
+
+main {
+  flex: 1;
+}
+
+.file-slots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+
+@media (max-width: 40rem) {
+  .file-slots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.file-slots > .file-slot {
+  align-self: stretch;
+}
+
+button.swap,
+button.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--button-bg);
+  color: var(--fg);
+  border-color: var(--button-border);
+  box-shadow: var(--shadow);
+}
+
+button.swap svg,
+button.theme-toggle svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+@media (max-width: 40rem) {
+  button.swap {
+    justify-self: center;
+  }
+
+  button.swap svg {
+    transform: rotate(90deg);
+  }
+}
+
+.paste-area {
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  min-height: 8rem;
+  resize: vertical;
+  padding: var(--space-2);
+}
+
+button.link {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+  font-size: 0.875rem;
+}
+
+/* the same space between the label row, the box and the buttons as around them */
+.file-slot {
+  position: relative;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-l);
+  padding: var(--space-3);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.file-slot.drag-over {
+  border-color: var(--accent);
+  border-style: solid;
+  background: var(--bg-b);
+}
+
+.slot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.slot-label {
+  font-weight: 600;
+}
+
+/* a chosen file, in place of the text box */
+.file-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  padding: 0.5rem;
+}
+
+.file-card .name {
+  font-weight: 600;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slot-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-m);
+}
+
+/* the file input stays focusable and reachable for tests, its label is the visible button */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* small buttons below the box: "Choose a file…" (the file input's label) and "Clear text" */
+.slot-footer .choose,
+.slot-footer button {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--button-border);
+  border-radius: var(--radius-m);
+  background: var(--button-bg);
+  color: var(--fg);
+  font-size: var(--text-m);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.slot-footer .choose:hover {
+  background: var(--hover);
+  border-color: var(--hover);
+  color: var(--hover-fg);
+}
+
+.visually-hidden:focus-visible + .choose {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.file-info {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  margin-top: var(--space-4);
+}
+
+/* the one main button below the inputs (Compare, Cancel while running, Clear once the result is shown) */
+.actions button {
+  flex: 1;
+}
+
+/* buttons: primary (no class), secondary, link, chip, segmented - each sized from the tokens */
+button {
+  font: inherit;
+  padding: 0.4rem 1.2rem;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--button-border);
+  background: var(--button-bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.actions button,
+.warning button {
+  min-height: 2.25rem;
+  font-weight: 600;
+}
+
+/* plain buttons are the primary ones; tabs and toggles are styled where they are used */
+button:not([class]):not([role='tab']):not([aria-pressed]):not(:disabled):hover,
+button.secondary:not(:disabled):hover,
+button.swap:not(:disabled):hover,
+button.theme-toggle:hover,
+button.chip:not(:disabled):hover,
+.segmented button[aria-pressed='false']:hover {
+  background: var(--hover);
+  border-color: var(--hover);
+  color: var(--hover-fg);
+}
+
+button.chip:not(:disabled):hover .count {
+  color: var(--hover-fg);
+}
+
+/* the main button, once it can act: in the accent (Compare and Clear; Cancel stays secondary) */
+button.primary:not(:disabled) {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--accent-fill-fg);
+}
+
+button.primary:not(:disabled):hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-hover-fg);
+}
+
+button.primary:disabled {
+  opacity: 1;
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--fg);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
+  opacity: 1;
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+.result.identical {
+  color: var(--same);
+}
+
+.result.different {
+  color: var(--changed);
+}
+
+.error {
+  color: var(--error);
+}
+
+.app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+
+/* imprint and privacy policy: lines short enough to read; the address as a plain block, not in italics */
+.legal {
+  max-width: 75ch;
+}
+
+.legal address {
+  font-style: normal;
+}
+
+/* footer links: in the footer's grey; the text colour (white in dark mode) under the pointer */
+.app-footer .quiet {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.app-footer .quiet:hover {
+  color: var(--fg);
+}
+
+/* --- start page ---------------------------------------------------------------------------------------------- */
+
+.welcome {
+  max-width: 75ch;
+}
+
+.welcome h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-l);
+}

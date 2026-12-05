@@ -14,8 +14,9 @@ It is a sibling of **deltastic** (`../deltastic`, `fabelhaft-io/deltastic`), whi
 Same author, same license, same principles and stack: where this file says "as in deltastic", deltastic's
 `CLAUDE.md` is the reference and its code may be copied (see "Code from deltastic").
 
-**Current state: planning.** Only the docs exist (README, this file, `PLAN.md`); no code, no build. Follow the
-stack and layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
+**Current state: M0 (scaffolding).** An empty app: header, start page, footer, Licenses page, the official
+build's imprint and privacy policy, light / dark, the production CSP, unit and browser tests. Follow the stack and
+layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
 work is in `PLAN.md` (local, git-ignored - it may not exist in every clone).
 
 ## Principles (don't break these)
@@ -81,11 +82,27 @@ module, revisit extracting it into a shared package (e.g. `@fabelhaft-io/streamk
 
 ## Commands
 
-None yet. Planned, as in deltastic: `npm run dev`, `npm run build` (`OVERTHYME_BASE=/overthyme/`,
-`OVERTHYME_OFFICIAL=true` for the official instance), `npm run preview`, `npm test`, `npm run test:e2e`,
-`npm run typecheck`, `npm run lint`, `npm run format`, `npm run licenses:check`, `npm run bench` (scan throughput,
-see "Limits & performance"). Before pushing: `npm run lint && npm run typecheck && npm test && npm run build &&
-npm run test:e2e` - the same steps CI runs.
+```bash
+npm install
+npm run dev            # dev server (no CSP - it only exists in the build)
+npm run build          # static build into dist/ + license files; OVERTHYME_BASE=/overthyme/ for GitHub Pages,
+                       #   OVERTHYME_OFFICIAL=true for the official instance (imprint, privacy policy, support link)
+npm run preview        # serve dist/ on http://localhost:4173
+npm test               # vitest (unit tests)
+npm run test:e2e       # playwright against the build - run `npm run build` first,
+                       #   and once `npx playwright install chromium`
+npm run typecheck
+npm run lint           # eslint + prettier --check
+npm run format         # prettier --write
+npm run licenses:check # license allow-list check without building
+```
+
+In Git Bash on Windows, `OVERTHYME_BASE=/overthyme/ npm run build` gets the path rewritten to a Windows path: prefix
+it with `MSYS_NO_PATHCONV=1`. `npm run test:e2e` needs the same `OVERTHYME_BASE` and `OVERTHYME_OFFICIAL` as the
+build it tests (the legal-page tests run only with `OVERTHYME_OFFICIAL=true`, the check that other builds leave them
+out only without).
+
+Before pushing: `npm run lint && npm run typecheck && npm test && npm run build && npm run test:e2e`.
 
 ## Architecture
 

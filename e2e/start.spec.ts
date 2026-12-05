@@ -1,0 +1,162 @@
+import { expect, test, type Page } from '@playwright/test';
+import { OFFICIAL } from './helpers.ts';
+
+/** The empty page, the header and footer, and a layout that fits a phone. */
+
+/** The page is not wider than the window: nothing to scroll sideways. */
+async function expectNoHorizontalScroll(page: Page) {
+  const { scroll, client } = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(scroll).toBeLessThanOrEqual(client);
+}
+
+test('the empty page explains the tool', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByTestId('welcome')).toBeVisible();
+  await expect(page.locator('.app-header')).not.toHaveClass(/compact/);
+});
+
+/**
+ * Wider fonts than Windows has, close to Linux's DejaVu Sans / DejaVu Sans Mono: layouts that fit only with Segoe UI
+ * and Consolas fail here too, not only in CI. The style is added by the test, so the page's CSP is bypassed.
+ */
+const WIDE_FONTS = ':root { --sans: Verdana, sans-serif !important; --mono: "Courier New", monospace !important; }';
+
+for (const fonts of ['system', 'wide'] as const) {
+  test.describe(`on a phone (${fonts} fonts)`, () => {
+    test.use({ viewport: { width: 375, height: 740 }, bypassCSP: fonts === 'wide' });
+
+    test('the start page fits the width', async ({ page }) => {
+      await page.goto('./');
+      if (fonts === 'wide') {
+        await page.addStyleTag({ content: WIDE_FONTS });
+      }
+      await expectNoHorizontalScroll(page);
+    });
+  });
+}
+
+test.describe('light / dark toggle', () => {
+  test.use({ colorScheme: 'dark' });
+
+  test('follows the system until chosen, switches at once and keeps the choice', async ({ page }) => {
+    await page.goto('./');
+    const html = page.locator('html');
+    const background = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+    const dark = await background();
+
+    await page.getByRole('button', { name: 'Switch to light mode' }).click();
+    await expect(html).toHaveAttribute('data-theme', 'light');
+    expect(await background()).not.toBe(dark);
+
+    // kept across visits, even against the system
+    await page.reload();
+    await expect(html).toHaveAttribute('data-theme', 'light');
+    await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+  });
+
+  test('a system change is followed while nothing is chosen', async ({ page }) => {
+    await page.goto('./');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  });
+});
+
+test('the GitHub link opens in a new tab, without access to this page', async ({ page }) => {
+  await page.goto('./');
+  const link = page.getByRole('link', { name: 'github.com/fabelhaft-io/overthyme (opens in a new tab)' });
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
+test('any other build has no imprint, privacy policy or support link, and none of the operator data', async ({
+  page,
+  request,
+}) => {
+  test.skip(OFFICIAL, 'only for builds other than the official one');
+  await page.goto('./');
+  const footer = page.getByRole('contentinfo');
+  await expect(footer.getByRole('link', { name: 'Licenses', exact: true })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Imprint', exact: true })).toHaveCount(0);
+  await expect(footer.getByRole('link', { name: 'Privacy', exact: true })).toHaveCount(0);
+  await expect(footer.getByRole('link', { name: /coffee/ })).toHaveCount(0);
+  await expect(page.getByRole('banner').getByRole('link', { name: /Support/ })).toHaveCount(0);
+  // the routes lead to the start page
+  for (const route of ['imprint', 'privacy']) {
+    await page.goto(`./#/${route}`);
+    await expect(page.getByTestId('welcome')).toBeVisible();
+  }
+  // not hidden, but not in the build at all
+  const scripts = await page
+    .locator('script[src]')
+    .evaluateAll((elements) => elements.map((element) => (element as HTMLScriptElement).src));
+  expect(scripts.length).toBeGreaterThan(0);
+  for (const src of scripts) {
+    const code = await (await request.get(src)).text();
+    expect(code).not.toContain('Hoyerswerda');
+    expect(code).not.toContain('deltastic@fabelhaft.io');
+    expect(code).not.toContain('ko-fi.com');
+  }
+});
+
+test('the header and the footer link Ko-fi to support the project, in a new tab', async ({ page }) => {
+  test.skip(!OFFICIAL, 'only in the official build');
+  await page.goto('./');
+  for (const link of [
+    page.getByRole('banner').getByRole('link', { name: 'Support overthyme on Ko-fi (opens in a new tab)' }),
+    page.getByRole('contentinfo').getByRole('link', { name: 'Buy me a coffee (opens in a new tab)' }),
+  ]) {
+    await expect(link).toHaveAttribute('href', 'https://ko-fi.com/lucasbrandenburg');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  }
+});
+
+test('the footer links the imprint, in English and German, with the address and a mail link', async ({ page }) => {
+  test.skip(!OFFICIAL, 'only in the official build');
+  await page.goto('./');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Imprint', exact: true }).click();
+  await expect(page).toHaveURL(/#\/imprint$/);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Imprint (Impressum)');
+  for (const [lang, heading, country] of [
+    ['en', 'Information according to § 5 DDG (German Digital Services Act)', 'Germany'],
+    ['de', 'Angaben gemäß § 5 DDG', 'Deutschland'],
+  ] as const) {
+    const version = page.locator(`.legal [lang="${lang}"]`);
+    await expect(version.getByRole('heading', { name: heading })).toBeVisible();
+    await expect(version.locator('address')).toContainText('02977 Hoyerswerda');
+    await expect(version.locator('address')).toContainText(country);
+    await expect(version.getByRole('link', { name: 'deltastic@fabelhaft.io' })).toHaveAttribute(
+      'href',
+      'mailto:deltastic@fabelhaft.io',
+    );
+  }
+  await page.getByRole('link', { name: 'Back to the start' }).click();
+  await expect(page.getByTestId('welcome')).toBeVisible();
+});
+
+test('the footer links the privacy policy, in English and German: the controller, and what stays in the browser', async ({
+  page,
+}) => {
+  test.skip(!OFFICIAL, 'only in the official build');
+  await page.goto('./');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy', exact: true }).click();
+  await expect(page).toHaveURL(/#\/privacy$/);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Privacy policy (Datenschutzerklärung)');
+  for (const [lang, hosting, local] of [
+    ['en', 'Hosting and server log files', 'processed only in your browser'],
+    ['de', 'Hosting und Server-Logfiles', 'ausschließlich in Ihrem Browser verarbeitet'],
+  ] as const) {
+    const version = page.locator(`.legal [lang="${lang}"]`);
+    await expect(version.locator('address')).toContainText('Lucas Brandenburg');
+    await expect(version.getByRole('heading', { name: hosting })).toBeVisible();
+    await expect(version.getByText(local)).toBeVisible();
+  }
+  // both versions have the same sections
+  const sections = (lang: string) => page.locator(`.legal [lang="${lang}"] h4`).count();
+  expect(await sections('en')).toBe(await sections('de'));
+});
