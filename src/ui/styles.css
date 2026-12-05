@@ -212,7 +212,8 @@ input:where([type='text'], [type='search'], :not([type])):focus {
   }
 }
 
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
   width: 1rem;
   height: 1rem;
   margin: 0;
@@ -836,4 +837,182 @@ textarea:focus {
 .table-scroll td.number {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* --- history --------------------------------------------------------------------------------------------------- */
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.history-head h3 {
+  font-size: var(--text-l);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.value-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-m);
+}
+
+.history-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-m);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-options {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.history-options legend {
+  font-weight: 600;
+  padding: 0 var(--space-1);
+}
+
+.mode-choice,
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-m);
+}
+
+.mode-choice label,
+.form-grid .checks label,
+.field-checks label {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.ignored-fields summary {
+  cursor: pointer;
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.field-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-m);
+  overflow-wrap: anywhere;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0 0 0 0.75rem;
+  padding: 0;
+  border-left: 2px solid var(--border);
+}
+
+.version {
+  position: relative;
+  margin: 0 0 var(--space-3);
+  padding: 0 0 0 var(--space-4);
+}
+
+.version-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.version .symbol {
+  position: absolute;
+  left: -0.6875rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  line-height: 1.25rem;
+  text-align: center;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  font-weight: 700;
+}
+
+.version.changed .symbol,
+.version.removed .symbol {
+  border-color: var(--accent);
+}
+
+.version .when {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.version .kind {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.version.absent .when,
+.version.removed .when {
+  color: var(--muted);
+}
+
+.version ul {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  font-size: var(--text-m);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.version .field {
+  color: var(--muted);
+  font-family: var(--sans);
+}
+
+.version .old,
+.version .new,
+.version .fields li {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.change .old {
+  color: var(--changed-a);
+  text-decoration: line-through;
+}
+
+.change .new {
+  color: var(--changed-b);
+  font-weight: 600;
+}
+
+.version .source,
+.version p {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
 }

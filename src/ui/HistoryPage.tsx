@@ -6,6 +6,7 @@ import { DropZone } from './DropZone.tsx';
 import { guessKeyColumn, guessTimestampColumn, type FileEntry } from './files.ts';
 import { FilesPanel } from './FilesPanel.tsx';
 import { formatNumber } from './format.ts';
+import { HistoryView } from './history/HistoryView.tsx';
 import { HitsTable } from './HitsTable.tsx';
 import { RecordForm } from './RecordForm.tsx';
 import { parseValues, type RecordSettings } from './record.ts';
@@ -133,6 +134,7 @@ export function HistoryPage({ onResultShown }: Props) {
       )}
       {scan && <ScanProgress scan={scan} />}
       {scan && <Problems scan={scan} />}
+      {scan && scan.phase !== 'scanning' && <HistoryView key={scan.started} scan={scan} />}
       {scan && <HitsTable scan={scan} />}
     </div>
   );

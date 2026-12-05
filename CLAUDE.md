@@ -14,11 +14,13 @@ It is a sibling of **deltastic** (`../deltastic`, `fabelhaft-io/deltastic`), whi
 Same author, same license, same principles and stack: where this file says "as in deltastic", deltastic's
 `CLAUDE.md` is the reference and its code may be copied (see "Code from deltastic").
 
-**Current state: M2 (scan engine).** Files or a folder are dropped or chosen, listed (some can be left out), the
+**Current state: M3 (history).** Files or a folder are dropped or chosen, listed (some can be left out), the
 first file gives the columns (CSV header or JSON Lines paths), and a key column, key value(s) and timestamp column
-are searched for by a pool of workers - with progress, cancel, the hit limit and failed files reported. The records
-found are listed with their file and line; the history itself (versions, changes) comes in M3. Follow the stack and
-layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
+are searched for by a pool of workers - with progress, cancel, the hit limit and failed files reported. Once the
+scan is over, each key value's history is shown as a timeline of versions with their field changes; the options
+(snapshots or change log, file order, timestamp format, ignored columns, spaces, case) recompute it at once. The
+records found are listed below with their file and line. Not yet: the version table, field chart, export and
+results during the scan (M4), JSON arrays (M5). Follow the stack and layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
 work is in `PLAN.md` (local, git-ignored - it may not exist in every clone).
 
 ## Principles (don't break these)
@@ -127,13 +129,15 @@ src/
     scan/               # find.ts (prefilter), patterns.ts (the byte forms of a key value), records.ts (quoted
                         #   fields, record boundaries, line counting), scanner.ts (FileScanner -> Hit[]),
                         #   read.ts (scanBlob: slices or a gzip stream, readHead, inspectFile)
-    history/            # timestamp parsing, ordering, versions (consecutive distinct records), field diffs,
-                        #   presence in snapshot mode (M3)
+    history/            # timestamp.ts (formats, detection, dates in file names), history.ts (buildHistory:
+                        #   order, observations incl. absences, versions, field changes; guessMode)
     limits.ts           # hit budget, key values per scan
   worker/               # protocol.ts (scan request, hit / progress / done / failed events), scan.ts (the worker),
                         #   pool.ts (workers, queue largest first, crash handling)
   ui/                   # React: DropZone + files.ts (folder walk, guesses), FilesPanel, RecordForm + record.ts,
-                        #   useScan (pool state, throttled renders), ScanProgress, HitsTable, HistoryPage
+                        #   useScan (pool state, throttled renders), ScanProgress, HitsTable, HistoryPage;
+                        #   history/: HistoryView (per key value: options -> buildHistory), HistoryOptions,
+                        #   Timeline, labels.ts
 e2e/                    # Playwright tests against the production build
 bench/                  # generators for large synthetic files (written to bench/out/, git-ignored) + throughput
 test/fixtures/<format>/ # small synthetic file sets plus the expected history
@@ -141,7 +145,7 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
 
 - `core/` must not import from `ui/` or touch the DOM; keep it usable from Node.
 - Scanning runs in **workers**; the main thread only renders and collects hits. The hits are few (bounded by the
-  hit budget), so the history is computed from them on the main thread (M3), with plain functions from `core/`.
+  hit budget), so the history is computed from them on the main thread, with plain functions from `core/`.
 
 ### Input
 
@@ -160,12 +164,12 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
   file at a time; the scheduler hands out files largest first, so the last file isn't a big one. Each worker
   reads its file in 16 MiB slices, each starting where the incomplete last record of the previous one began
   (gzip: a stream, the incomplete record carried over).
-- **Prefilter on bytes**: the key value is encoded once into the file's encoding (UTF-8 / windows-1252 / UTF-16 by
-  its BOM); each chunk is searched for those bytes (`Uint8Array.indexOf` on the first byte, then compare). Only
+- **Prefilter on bytes**: the key value is encoded once into each form it can take in the file (UTF-8 and
+  windows-1252, CSV quoting, JSON escapes; UTF-16 files are reported, not scanned); each chunk is searched for those bytes (`Uint8Array.indexOf` on the first byte, then compare). Only
   around a hit is a record cut out (back to the previous record start, forward to the next end) and parsed. Chunks
   are never decoded to strings as a whole.
-- **Key check**: the parsed record's key field must **equal** the value (after the record form's options: trim,
-  ignore case) - the prefilter only finds candidates (`47` is inside `4711`, or in another column).
+- **Key check**: the parsed record's key field must **equal** the value (both trimmed; case counts) - the
+  prefilter only finds candidates (`47` is inside `4711`, or in another column).
 - **Record boundaries**: a line feed ends a record unless, in CSV, it is inside a quoted field. Quoted fields are
   found like spreadsheet programs read CSV: a quote opens one only at the start of a field, `""` inside it is a
   quote, any other quote is text (`12" vinyl`). Only quote bytes are visited, so this is always on (measured: a
@@ -180,16 +184,31 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
 
 ### History
 
-- **Order**: by the timestamp column, parsed per value (ISO 8601 with or without time / zone, `dd.mm.yyyy`
-  `[hh:mm[:ss]]`, Unix seconds / milliseconds; the format is detected from the first values and can be overridden);
-  ties by file order, then row order. Without a timestamp column: file order (name, natural sort - `2026-01-02.csv`,
-  `export_9` before `export_10`) or modification date, chosen by the user.
-- **Snapshots or change log** (a setting): in snapshot mode every file is one moment, and a file without the record
-  means it was **absent** then (shown as "removed" / "back again"); in change-log mode absence means nothing.
-- **Versions**: consecutive hits with the same fields (after the options: ignored columns, e.g. the timestamp
-  itself or an export date; whitespace; case) are one version with a time range ("2026-01-02 - 2026-03-13,
-  71 files"). Each version lists the field changes from the previous one (old -> new), like deltastic's change
-  list. A file with several hits for the key in snapshot mode is reported (duplicate key) and all hits are shown.
+`core/history/history.ts`, `buildHistory(files, hits, options)`: plain functions on one key value's hits, run on the
+page and again whenever an option changes (cheap: the hits are bounded by the hit budget).
+
+- **Snapshots or change log** (`mode`): in snapshot mode every file is one moment, and a scanned file without the
+  record means it was **absent** then ("gone" / "back again"; before its first appearance "not there yet"); in
+  change-log mode absence means nothing. A file whose scan failed or didn't finish says nothing in either mode.
+  The mode is guessed - change log if any file holds the record more than once, else snapshots - and the user can
+  switch it.
+- **Order**: snapshots - the files in the chosen order (name: natural path order, the order of the list; modification
+  date; or the timestamp of each file's first record), each file's records by line. Change log - the records by
+  their timestamp; records without a usable one after the others; ties and untimed records by file order (the chosen
+  one), then line.
+- **Timestamps** (`timestamp.ts`): ISO 8601 (with or without time, fraction, zone; also `20260314`), day.month.year
+  (`14.03.2026 08:30`), month/day/year (`03/14/2026 8:30 AM`), Unix seconds / milliseconds. Times without a zone are
+  read as UTC - only the order matters, and every value of one column is read the same way. The format is detected
+  from up to 1,000 values (the one most of them parse in, if at least half; ties: the list order, so
+  `03/04/2026` alone counts as day-first) and can be overridden. Views show the text as written.
+- **Versions**: consecutive observations with the same state are one version. The state is the record's fields
+  without the ignored ones and the timestamp field (it changes every time by definition), values trimmed (on by
+  default) and, if asked, lower-cased. Each version lists the field changes (changed / added / removed) against the
+  **last present version** - so "back again" shows what differs from before the gap, and nothing if the record came
+  back unchanged. Changes are compared with the same normalization, but show the values as written.
+- **Reported**: snapshots with the record more than once in a file (each record is an observation - "are these
+  change logs?"), records whose timestamp doesn't parse, a timestamp column no format fits.
+- `src/core/history/readme.test.ts` generates the README's example (365 daily snapshots), scans and builds it.
 
 ### Views
 
