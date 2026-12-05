@@ -39,9 +39,9 @@ describe('inspectHead', () => {
   });
 
   it('explains what it cannot search', () => {
-    expect(inspectHead(bytes('[{"a":1}]'), true)).toMatchObject({
+    expect(inspectHead(bytes('["a", 1]'), true)).toMatchObject({
       format: null,
-      reason: expect.stringContaining('JSON array'),
+      reason: expect.stringContaining('no array of objects'),
     });
     expect(inspectHead(new Uint8Array([0xff, 0xfe, 0x61, 0]), true)).toMatchObject({
       reason: expect.stringContaining('UTF-16'),

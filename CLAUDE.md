@@ -14,14 +14,14 @@ It is a sibling of **deltastic** (`../deltastic`, `fabelhaft-io/deltastic`), whi
 Same author, same license, same principles and stack: where this file says "as in deltastic", deltastic's
 `CLAUDE.md` is the reference and its code may be copied (see "Code from deltastic").
 
-**Current state: M4 (views and export).** Files or a folder are dropped or chosen (or "Try an example" makes a
-synthetic set in the browser), listed (some can be left out), the first file gives the columns (CSV header or JSON
-Lines paths), and a key column, key value(s) and timestamp column are searched for by a pool of workers - with
+**Current state: M5 (JSON arrays).** Files or a folder are dropped or chosen (or "Try an example" makes a
+synthetic set in the browser), listed (some can be left out), the first file gives the columns (CSV header, or
+the paths of the first JSON records - JSON Lines or one large array), and a key column, key value(s) and timestamp column are searched for by a pool of workers - with
 progress, cancel, the hit limit and failed files reported. Each key value's history is shown as it is found
 (provisional until the scan ends): a timeline, a version table, a field history with a step chart and the records
 found, in either order, with `n` / `p` through the versions and export as CSV / JSON; the options (snapshots or
-change log, file order, timestamp format, ignored columns, spaces, case) recompute it at once. Not yet: JSON arrays
-(M5), the brand (M6). Follow the stack and layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
+change log, file order, timestamp format, ignored columns, spaces, case) recompute it at once. Not yet: the brand
+and release (M6). Follow the stack and layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
 work is in `PLAN.md` (local, git-ignored - it may not exist in every clone).
 
 ## Principles (don't break these)
@@ -75,7 +75,7 @@ package would freeze APIs that are still moving. Candidates (paths in deltastic)
 | worker protocol: typed requests, dispatcher, client      | `src/worker/`                                          |
 | decoding (BOM, strict UTF-8, windows-1252), line splitting | `src/core/formats/text/`                             |
 | CSV tokenizer (streaming, resumable)                     | `CsvTokenizer` in `src/core/reformat/csv.ts`           |
-| JSON lexer (streaming, exact numbers)                    | `src/core/reformat/json.ts`                            |
+| JSON lexer (streaming, exact numbers) - not taken: M5 needs only the structure, see "Scan" | `src/core/reformat/json.ts` |
 | 53-bit string hashes                                     | `src/core/model/hash.ts`                               |
 | design tokens, light / dark, theme toggle, a11y patterns | `src/ui/styles.css`, `src/ui/theme.ts`                 |
 | canvas sizing, download, tabs keys, `n` / `p`, element height (copied in M4) | `src/ui/analysis/canvas.ts`, `src/ui/download.ts`, `src/ui/tabs.ts`, `src/ui/useChangeKeys.ts`, `src/ui/text/useElementHeight.ts` |
@@ -126,7 +126,8 @@ views / export <- versions + field diffs <- order by timestamp <- hits (small) <
 src/
   core/                 # framework-free, no DOM: runs in the workers, in tests and (later) in a CLI
     model/              # TaskContext (from deltastic)
-    formats/            # encoding.ts (BOM, UTF-8 / windows-1252), csv.ts (records, delimiter), jsonl.ts (paths),
+    formats/            # encoding.ts (BOM, UTF-8 / windows-1252), csv.ts (records, delimiter), jsonl.ts (paths,
+                        #   exact numbers), jsonRecords.ts (the records of a JSON array: structure across chunks),
                         #   inspect.ts (format, delimiter and columns from a file's head)
     scan/               # find.ts (prefilter), patterns.ts (the byte forms of a key value), records.ts (quoted
                         #   fields, record boundaries, line counting), scanner.ts (FileScanner -> Hit[]),
@@ -170,9 +171,9 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
   reads its file in 16 MiB slices, each starting where the incomplete last record of the previous one began
   (gzip: a stream, the incomplete record carried over).
 - **Prefilter on bytes**: the key value is encoded once into each form it can take in the file (UTF-8 and
-  windows-1252, CSV quoting, JSON escapes; UTF-16 files are reported, not scanned); each chunk is searched for those bytes (`Uint8Array.indexOf` on the first byte, then compare). Only
-  around a hit is a record cut out (back to the previous record start, forward to the next end) and parsed. Chunks
-  are never decoded to strings as a whole.
+  windows-1252, CSV quoting, JSON escapes; UTF-16 files are reported, not scanned); each chunk is searched for those
+  bytes (`Uint8Array.indexOf` on the rarest byte, then compare). Only around a hit is a record cut out (back to the
+  previous record start, forward to the next end) and parsed. Chunks are never decoded to strings as a whole.
 - **Key check**: the parsed record's key field must **equal** the value (both trimmed; case counts) - the
   prefilter only finds candidates (`47` is inside `4711`, or in another column).
 - **Record boundaries**: a line feed ends a record unless, in CSV, it is inside a quoted field. Quoted fields are
@@ -180,6 +181,24 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
   quote, any other quote is text (`12" vinyl`). Only quote bytes are visited, so this is always on (measured: a
   file with quotes everywhere still scans at ~1.3 GB/s with 8 workers). Records with line breaks inside work in any
   chunking (a randomized test checks that hits don't depend on chunk boundaries).
+- **JSON arrays** (`formats/jsonRecords.ts`): the records are the objects of the **first array of objects** in the
+  file - `[{...}, ...]`, or inside a wrapper like `{"exported": "...", "items": [{...}, ...]}` (later objects at that
+  depth inside an array count too). Their boundaries need the nesting, so the walker follows the structure through
+  every byte (strings with escapes, `{ } [ ]`, a stack of container kinds, deeper than 1,024 levels is an error),
+  carrying its state from chunk to chunk; the prefilter positions say which complete records to decode and parse.
+  A record still open at a chunk's end is read again from its `{` with the next chunk (the state rewound to just
+  before it, like CSV's incomplete last line). A file that ends inside a record counts it as unparsable; one without
+  an array of objects is a `ScanError`. The same randomized chunk-boundary test as for CSV. deltastic's JSON lexer
+  wasn't copied: it builds tokens and values, this needs only the structure (measured variants in "Limits &
+  performance").
+- **JSON Lines or JSON array** is decided per file (`inspect.ts`): JSON Lines if the first line is a complete object
+  (a pretty-printed document's first line is just `{`) - unless the whole file is that one line and holds an array
+  of objects. Files can be mixed: the worker inspects each non-CSV file and scans it as what it is. A first JSON
+  record larger than the 64 KiB head is read again with 1 MiB, then 16 MiB.
+- **Numbers as written**: JSON records are parsed with a reviver that keeps every number's source text
+  (`JSON.rawJSON`, "JSON.parse source text access": Chromium 114+, Firefox 135+, recent Safari): `12.50` stays
+  `12.50` and a 20-digit id keeps its digits, so neither hides nor invents a change. Older browsers fall back to
+  `JSON.parse`'s numbers.
 - **Hits** go to the main thread in throttled batches (at most every ~100 ms): file, byte offset, line number and the
   record's fields as strings. A hit budget (`LIMITS.hits`, 200,000) stops the scan with a message if the key value
   matches too many rows ("is this really a key?"), instead of running out of memory. Never `push(...hits)`: a batch
@@ -269,6 +288,7 @@ I/O-bound on a local SSD, not CPU-bound.
   | CSV, quoted names, a line break in 1 of 50 | 150 MB/s  | 680 MB/s  | 1.3 GB/s  |            |
   | JSON Lines                                 | 230 MB/s  | 1.3 GB/s  | 1.9 GB/s  |            |
   | gzip CSV (MB/s of unpacked data)           | 340 MB/s  | 940 MB/s  | 1.4 GB/s  |            |
+  | JSON array, pretty-printed (M5)            | 320 MB/s  |           | 1.4-1.7 G |            |
 
   So on a desktop with 8 workers the scan keeps up with a SATA SSD (~0.5 GB/s) several times over and comes close to
   an NVMe SSD; 365 GB take ~4 minutes from the OS cache. On 4 cores (3 workers) expect ~0.7 GB/s, ~9 minutes.
@@ -279,7 +299,11 @@ I/O-bound on a local SSD, not CPU-bound.
   loop); the prefilter anchors on the pattern's rarest byte (`find.ts`). Quoted fields are always tracked
   (`QuotedFields`, only the quotes are visited): a file without quotes costs one `indexOf` per chunk, so there is no
   separate fast path to switch from.
-- **Node** (`npm run bench`, one thread, `fs.openAsBlob`): ~230 MB/s - Node's blob reading alone is ~500 MB/s and
+- **JSON arrays** (M5): the walker visits every byte, the one part of the scan that does. Measured on one core
+  (best of 8, 400 MB of pretty-printed records): a state flag checked per byte ~500 MB/s, a lookup table and
+  skipping strings with `indexOf` slower, the shape kept - one comparison skips every byte below `[` but the quote,
+  strings in an inner loop - ~550 MB/s inside the class (~700 bare). With 8 workers that is near the CSV numbers.
+- **Node** (`npm run bench`, one thread, `fs.openAsBlob`): ~230 MB/s (JSON arrays ~200 MB/s) - Node's blob reading alone is ~500 MB/s and
   doesn't overlap with the scan. Use it to compare changes to the core, the browser numbers for limits.
 - Profile of one 1 GiB CSV in Node: waiting for reads ~1.7 s, prefilter ~1.2 s, joining chunks ~0.8 s (gone with
   `feed`), line counting and quote tracking ~0.4 s each.

@@ -1,7 +1,8 @@
 import { parseRecord } from '../formats/csv.ts';
 import { decodeRecord, sniffBom, type Encoding } from '../formats/encoding.ts';
-import { flattenJson } from '../formats/jsonl.ts';
+import { flattenJson, parseJson } from '../formats/jsonl.ts';
 import { byteFrequencies, findAll, type Pattern } from './find.ts';
+import { JsonRecords } from '../formats/jsonRecords.ts';
 import { buildPatterns, type RecordFormat } from './patterns.ts';
 import { Boundaries, countLines, QuotedFields } from './records.ts';
 
@@ -10,7 +11,7 @@ export interface ScanSpec {
   format: RecordFormat;
   /** CSV only: the field delimiter (one character) */
   delimiter: string;
-  /** the key column (CSV: its name in the header) or path (JSON Lines: `a.b`) */
+  /** the key column (CSV: its name in the header) or path (JSON: `a.b`) */
   keyField: string;
   /** the key values (trimmed, distinct, not empty); a hit names its value by index */
   values: string[];
@@ -32,7 +33,7 @@ export interface Hit {
 
 /** What was learned about a file besides its hits. */
 export interface FileSummary {
-  /** CSV: the header; JSON Lines: the paths seen in hits, in order of appearance */
+  /** CSV: the header; JSON: the paths seen in hits, in order of appearance */
   columns: string[];
   encoding: Encoding;
   /** lines read */
@@ -41,7 +42,7 @@ export interface FileSummary {
   bytes: number;
   /** the timestamp field of the first data record, if asked for and present */
   firstTimestamp: string | null;
-  /** records that matched the prefilter but could not be parsed (JSON Lines) */
+  /** records that matched the prefilter but could not be parsed (JSON; a JSON array: also a record cut off at the end) */
   unparsable: number;
 }
 
@@ -95,12 +96,15 @@ export class FileScanner {
   /** the file's last byte was a line feed (the last line is then complete, not one more) */
   private endsWithLF = false;
   private readonly jsonColumns = new Set<string>();
+  /** JSON arrays: the structure, followed across chunks */
+  private readonly json: JsonRecords | null;
 
   constructor(spec: ScanSpec, options: Partial<ScannerOptions> = {}) {
     this.spec = spec;
     this.options = { ...DEFAULT_SCANNER_OPTIONS, ...options };
     this.delimiter = spec.delimiter.charCodeAt(0);
     this.valueIndex = new Map(spec.values.map((value, index) => [value, index]));
+    this.json = spec.format === 'json' ? new JsonRecords() : null;
   }
 
   /** Adds bytes; returns the hits in what could be processed so far. */
@@ -185,6 +189,9 @@ export class FileScanner {
     if (this.patterns === null) {
       this.patterns = buildPatterns(this.spec.values, this.spec.format, byteFrequencies(buffer.subarray(0, 1 << 20)));
     }
+    if (this.json) {
+      return this.processJsonArray(buffer, final, this.json, this.patterns);
+    }
 
     const csv = this.spec.format === 'csv';
     const quoted = csv ? new QuotedFields(buffer, this.delimiter, final) : null;
@@ -264,6 +271,67 @@ export class FileScanner {
     return hits;
   }
 
+  /**
+   * A chunk of a JSON array: the structure is followed through all of it (records can span lines, and braces
+   * inside strings don't count), and only the records that hold a prefilter match are parsed. A record still open
+   * at the end is read again with the next chunk, from its start.
+   */
+  private processJsonArray(buffer: Uint8Array, final: boolean, json: JsonRecords, patterns: Pattern[]): Hit[] {
+    const positions: number[] = [];
+    for (const pattern of patterns) {
+      findAll(buffer, pattern, positions);
+    }
+    positions.sort((a, b) => a - b);
+    let walked;
+    try {
+      // the walker reports the file's first record once
+      walked = json.walk(buffer, positions, this.spec.timestampField !== null);
+    } catch (error) {
+      throw error instanceof RangeError ? new ScanError(`${error.message} - is it really an array of records?`) : error;
+    }
+    const { records, first, open } = walked;
+    if (first && this.spec.timestampField !== null) {
+      const fields = this.parse(buffer.subarray(first[0], first[1]));
+      this.firstTimestamp = fields?.[this.spec.timestampField] ?? null;
+    }
+    const limit = open >= 0 && !final ? open : buffer.length;
+    if (open >= 0 && !final) {
+      json.rewind();
+    }
+    let lines = this.carryLines;
+    let counted = 0;
+    const hits: Hit[] = [];
+    for (let index = 0; index < records.length; index += 2) {
+      const start = records[index] as number;
+      lines += countLines(buffer, counted, start);
+      counted = start;
+      const fields = this.parse(buffer.subarray(start, records[index + 1]));
+      const key = fields?.[this.spec.keyField];
+      const value = key === undefined ? undefined : this.valueIndex.get(key.trim());
+      if (fields === null || value === undefined) {
+        continue;
+      }
+      for (const column of Object.keys(fields)) {
+        this.jsonColumns.add(column);
+      }
+      hits.push({ value, line: lines + 1, offset: this.carryOffset + start, fields });
+    }
+    lines += countLines(buffer, counted, limit);
+    this.carryLines = lines;
+    if (final) {
+      if (json.level < 0) {
+        throw new ScanError('no array of objects found - the records of a JSON file must be objects in an array');
+      }
+      if (open >= 0) {
+        // the file ends inside a record: cut off
+        this.unparsable++;
+      }
+      this.endsWithLF = buffer.length > 0 && buffer[buffer.length - 1] === 0x0a;
+    }
+    this.keep(buffer, limit);
+    return hits;
+  }
+
   /** Keeps `buffer[from..]` for the next chunk (a copy, so the large buffer can be freed). */
   private keep(buffer: Uint8Array, from: number): void {
     this.carryOffset += from;
@@ -271,7 +339,7 @@ export class FileScanner {
     if (this.carry.length > this.options.maxRecordBytes) {
       throw new ScanError(
         `a record longer than ${Math.round(this.options.maxRecordBytes / 1e6)} MB - is the file really ${
-          this.spec.format === 'csv' ? 'CSV' : 'JSON Lines'
+          this.spec.format === 'csv' ? 'CSV' : this.spec.format === 'json' ? 'an array of JSON records' : 'JSON Lines'
         }?`,
       );
     }
@@ -288,9 +356,9 @@ export class FileScanner {
   /** A record's fields by name, or null if it can't be parsed (counted). */
   private parse(bytes: Uint8Array): Record<string, string> | null {
     const text = this.decode(bytes);
-    if (this.spec.format === 'jsonl') {
+    if (this.spec.format !== 'csv') {
       try {
-        return flattenJson(JSON.parse(text));
+        return flattenJson(parseJson(text));
       } catch {
         this.unparsable++;
         return null;

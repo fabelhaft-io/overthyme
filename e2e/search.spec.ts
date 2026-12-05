@@ -61,6 +61,36 @@ test('JSON Lines are searched by a path', async ({ page }) => {
   await expect(page.getByTestId('timeline')).toContainText('item.price 1 → 1.5');
 });
 
+test('JSON arrays - pretty-printed, compact or in a wrapper, mixed with JSON Lines - are searched by a path', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const record = (day: number, sku: string, price: string) =>
+    `{"at": "2026-01-0${day}", "item": {"sku": "${sku}", "price": ${price}}, "note": "braces } in [ strings"}`;
+  await chooseFiles(page, [
+    textFile(
+      '1.json',
+      `[
+  ${record(1, '1', '2')},
+  ${record(1, '4711', '12.50')}
+]
+`,
+    ),
+    textFile('2.json', `{"exported": "2026-01-02", "items": [${record(2, '4711', '12.50')}, ${record(2, '2', '1')}]}`),
+    textFile(
+      '3.jsonl',
+      `${record(3, '4711', '13.00')}
+`,
+    ),
+  ]);
+  await expect(page.getByLabel('Key column')).toHaveValue('item.sku');
+  await expect(page.getByLabel('Timestamp column')).toHaveValue('at');
+  await findHistory(page, '4711');
+  await expect(page.getByTestId('history-summary')).toHaveText('2 versions · 3 records in 3 files');
+  // numbers as written: 12.50, not 12.5
+  await expect(page.getByTestId('timeline')).toContainText('item.price 12.50 → 13.00');
+});
+
 test('a key value that matches too many records stops the search with a message', async ({ page }) => {
   await page.goto('./');
   await chooseFiles(page, [textFile('many.csv', 'sku,x\n' + '1,a\n'.repeat(200_100))]);

@@ -137,7 +137,22 @@ export async function readHead(
 }
 
 /** Inspects a file from its head (format, delimiter, columns). */
+/**
+ * Inspects a file from its head (format, delimiter, columns). A JSON record larger than the head: read again with a
+ * longer one, up to {@link MAX_HEAD_BYTES}.
+ */
 export async function inspectFile(blob: Blob, name: string): Promise<Inspection> {
-  const { head, whole } = await readHead(blob, isGzipName(name));
-  return inspectHead(head, whole);
+  for (let bytes = HEAD_BYTES; ; bytes *= 16) {
+    const { head, whole } = await readHead(blob, isGzipName(name), bytes);
+    const inspection = inspectHead(head, whole);
+    if (inspection.format !== null || !inspection.incomplete) {
+      return inspection;
+    }
+    if (bytes * 16 > MAX_HEAD_BYTES) {
+      return { format: null, reason: `no complete JSON record in the first ${bytes >> 20} MB` };
+    }
+  }
 }
+
+/** The longest head read to inspect a file. */
+export const MAX_HEAD_BYTES = 16 << 20;

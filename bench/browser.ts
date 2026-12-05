@@ -2,7 +2,7 @@
  * Scan throughput in Chromium (CLAUDE.md, "Limits & performance"): the real core in a pool of workers, on files
  * chosen through a file input - as the app reads them.
  *
- *   node bench/browser.ts <dir> [--format csv|jsonl] [--workers 1,2,4,8] [--mode slice|stream] [--chunk 4]
+ *   node bench/browser.ts <dir> [--format csv|jsonl|json] [--workers 1,2,4,8] [--mode slice|stream] [--chunk 4]
  *                         [--read-only]
  *
  * Files just written are in the OS cache: this measures what the scan can do, not the disk.
@@ -18,7 +18,7 @@ function argument(name: string, fallback: string): string {
 }
 
 const dir = process.argv[2] ?? 'bench/out/csv';
-const format = argument('format', 'csv') === 'jsonl' ? 'jsonl' : 'csv';
+const format = (['jsonl', 'json'] as const).find((name) => name === argument('format', 'csv')) ?? 'csv';
 const mode = argument('mode', 'slice');
 const chunk = Number(argument('chunk', '4')) * (1 << 20);
 const readOnly = process.argv.includes('--read-only');

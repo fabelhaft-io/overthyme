@@ -2,11 +2,12 @@
  * Synthetic exports for the benchmarks and tests (CLAUDE.md, principle 6: never real data): daily snapshots of an
  * article list, written to bench/out/ (git-ignored).
  *
- *   node bench/generate.ts [--files 8] [--mib 1024] [--format csv|jsonl] [--quoted] [--gzip] [--out bench/out/x]
+ *   node bench/generate.ts [--files 8] [--mib 1024] [--format csv|jsonl|json] [--quoted] [--gzip] [--out bench/out/x]
  *
  * Every file is one day (`2026-01-01.csv`, ...) with the same articles (sku 1, 2, 3, ... - as many as fit), whose
  * price and stock change now and then. Article 4711 changes on a few days, so its history is known. `--quoted`
- * quotes the names and puts a line break into every 50th - the slow path of the CSV scan.
+ * quotes the names and puts a line break into every 50th - the slow path of the CSV scan. `json` writes one
+ * pretty-printed array per file (two spaces, as most exporters do).
  */
 import { createWriteStream, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,7 +18,7 @@ import { Readable } from 'node:stream';
 export interface GenerateOptions {
   files: number;
   bytesPerFile: number;
-  format: 'csv' | 'jsonl';
+  format: 'csv' | 'jsonl' | 'json';
   quoted: boolean;
   gzip: boolean;
   out: string;
@@ -46,8 +47,19 @@ export function article(sku: number, day: number) {
 
 function line(sku: number, day: number, options: GenerateOptions): string {
   const a = article(sku, day);
-  if (options.format === 'jsonl') {
-    return `${JSON.stringify({ sku: String(a.sku), name: a.name, price: Number(a.price), stock: a.stock, status: a.status, updated_at: a.updated })}\n`;
+  if (options.format !== 'csv') {
+    const record = {
+      sku: String(a.sku),
+      name: a.name,
+      price: Number(a.price),
+      stock: a.stock,
+      status: a.status,
+      updated_at: a.updated,
+    };
+    if (options.format === 'json') {
+      return `${sku === 1 ? '' : ',\n'}${JSON.stringify(record, null, 2).replace(/^/gm, '  ')}`;
+    }
+    return `${JSON.stringify(record)}\n`;
   }
   const name = options.quoted ? (sku % 50 === 0 ? `"${a.name}\nsecond line"` : `"${a.name}"`) : a.name;
   return `${a.sku},${name},${a.price},${a.stock},${a.status},${a.updated}\n`;
@@ -56,8 +68,8 @@ function line(sku: number, day: number, options: GenerateOptions): string {
 /** The lines of one file, about `bytes` long. */
 function* fileLines(day: number, options: GenerateOptions): Generator<string> {
   let written = 0;
-  if (options.format === 'csv') {
-    const header = 'sku,name,price,stock,status,updated_at\n';
+  if (options.format !== 'jsonl') {
+    const header = options.format === 'csv' ? 'sku,name,price,stock,status,updated_at\n' : '[\n';
     written += header.length;
     yield header;
   }
@@ -70,6 +82,9 @@ function* fileLines(day: number, options: GenerateOptions): Generator<string> {
       yield batch;
       batch = '';
     }
+  }
+  if (options.format === 'json') {
+    batch += '\n]\n';
   }
   if (batch !== '') {
     yield batch;
@@ -99,7 +114,7 @@ if (process.argv[1]?.endsWith('generate.ts')) {
   const options: GenerateOptions = {
     files: Number(argument('files', '8')),
     bytesPerFile: Number(argument('mib', '1024')) * (1 << 20),
-    format: argument('format', 'csv') === 'jsonl' ? 'jsonl' : 'csv',
+    format: (['jsonl', 'json'] as const).find((format) => format === argument('format', 'csv')) ?? 'csv',
     quoted: process.argv.includes('--quoted'),
     gzip: process.argv.includes('--gzip'),
     out: argument('out', 'bench/out/data'),

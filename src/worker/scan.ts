@@ -42,16 +42,24 @@ async function scan(request: ScanRequest): Promise<void> {
   };
   try {
     let delimiter = spec.delimiter;
+    let format = spec.format;
     if (spec.format === 'csv' && delimiter === null) {
       const inspection = await inspectFile(blob, name);
       if (inspection.format !== 'csv') {
         throw new ScanError(inspection.format === null ? inspection.reason : 'not a CSV file');
       }
       delimiter = inspection.delimiter;
+    } else if (spec.format !== 'csv') {
+      // JSON Lines and JSON arrays can be mixed: each file is read as what it is
+      const inspection = await inspectFile(blob, name);
+      if (inspection.format === null || inspection.format === 'csv') {
+        throw new ScanError(inspection.format === null ? inspection.reason : 'not a JSON file');
+      }
+      format = inspection.format;
     }
     const summary = await scanBlob(
       blob,
-      { ...spec, delimiter: delimiter ?? ',' },
+      { ...spec, format, delimiter: delimiter ?? ',' },
       ctx,
       (hits) => {
         // not push(...hits): a batch can hold more hits than a call takes arguments

@@ -1,8 +1,8 @@
 import { encodeWindows1252 } from '../formats/encoding.ts';
 import { rarestByte, type Pattern } from './find.ts';
 
-/** The formats a file can be scanned as. */
-export type RecordFormat = 'csv' | 'jsonl';
+/** The formats a file can be scanned as: CSV / TSV, JSON Lines, a JSON array of records. */
+export type RecordFormat = 'csv' | 'jsonl' | 'json';
 
 const encoder = new TextEncoder();
 
@@ -19,7 +19,7 @@ export function valueForms(value: string, format: RecordFormat): string[] {
   if (format === 'csv' && value.includes('"')) {
     forms.add(value.replaceAll('"', '""'));
   }
-  if (format === 'jsonl') {
+  if (format !== 'csv') {
     const escaped = JSON.stringify(value).slice(1, -1);
     forms.add(escaped);
     const ascii = escaped.replace(/[\u0080-￿]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);

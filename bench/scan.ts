@@ -2,7 +2,7 @@
  * Scan throughput in Node, one thread (CLAUDE.md, "Limits & performance"): how fast the core scans files that are
  * in the OS cache - an upper limit of what one worker can do, independent of the disk.
  *
- *   node bench/scan.ts <dir> [--format csv|jsonl] [--mode slice|stream] [--chunk 4] [--read-only]
+ *   node bench/scan.ts <dir> [--format csv|jsonl|json] [--mode slice|stream] [--chunk 4] [--read-only]
  *
  * `--read-only` only reads the bytes (no scan): the cost of reading alone.
  */
@@ -18,7 +18,7 @@ function argument(name: string, fallback: string): string {
 }
 
 const dir = process.argv[2] ?? 'bench/out/data';
-const format = argument('format', 'csv') === 'jsonl' ? 'jsonl' : 'csv';
+const format = (['jsonl', 'json'] as const).find((name) => name === argument('format', 'csv')) ?? 'csv';
 const mode = argument('mode', 'slice') as ReadMode;
 const chunk = Number(argument('chunk', '4')) * (1 << 20);
 const readOnly = process.argv.includes('--read-only');

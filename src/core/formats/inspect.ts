@@ -1,6 +1,7 @@
 import { detectDelimiter, parseRecord } from './csv.ts';
 import { decodeRecord, sniffBom } from './encoding.ts';
-import { flattenJson } from './jsonl.ts';
+import { JsonRecords } from './jsonRecords.ts';
+import { flattenJson, parseJson } from './jsonl.ts';
 
 /** How much of the start of a file is read to inspect it. */
 export const HEAD_BYTES = 64 * 1024;
@@ -8,9 +9,12 @@ export const HEAD_BYTES = 64 * 1024;
 /** What the start of a file says about it. */
 export type Inspection =
   | { format: 'csv'; delimiter: string; columns: string[]; sample: string[][] }
-  | { format: 'jsonl'; columns: string[]; sample: Record<string, string>[] }
-  /** `reason`: why it can't be scanned (shown to the user) */
-  | { format: null; reason: string };
+  | { format: 'jsonl' | 'json'; columns: string[]; sample: Record<string, string>[] }
+  /**
+   * `reason`: why it can't be scanned (shown to the user); `incomplete`: a longer head might tell (a JSON record
+   * larger than the head)
+   */
+  | { format: null; reason: string; incomplete?: boolean };
 
 /** The complete lines of a head (the last one may be cut, unless the head is the whole file). */
 function headLines(text: string, whole: boolean): string[] {
@@ -35,28 +39,38 @@ export function inspectHead(head: Uint8Array, whole: boolean): Inspection {
     return { format: null, reason: 'a binary file' };
   }
   const text = decodeRecord(head.subarray(bom)).text;
-  const lines = headLines(text, whole);
-  const first = lines[0]?.trimStart() ?? '';
-  if (first === '') {
+  const start = text.trimStart();
+  if (start === '') {
     return { format: null, reason: 'an empty file' };
   }
-  if (first.startsWith('[')) {
-    return { format: null, reason: 'a JSON array - not supported yet (JSON Lines is: one object per line)' };
+  if (start.startsWith('[')) {
+    return inspectJsonArray(head.subarray(bom), whole);
   }
-  if (first.startsWith('{')) {
+  const lines = headLines(text, whole);
+  if (start.startsWith('{')) {
+    // JSON Lines if the first line is a complete object (a pretty-printed document's first line is just "{")
     const sample: Record<string, string>[] = [];
     for (const line of lines.slice(0, 20)) {
       try {
-        sample.push(flattenJson(JSON.parse(line)));
+        sample.push(flattenJson(parseJson(line)));
       } catch {
-        // a line that isn't complete JSON (a pretty-printed document): judged below
+        if (sample.length === 0) {
+          break;
+        }
+        // a broken line further down: the scan counts it as unparsable
       }
     }
     if (sample.length === 0) {
-      return { format: null, reason: 'JSON, but not one object per line (JSON Lines)' };
+      return inspectJsonArray(head.subarray(bom), whole);
     }
-    const columns = [...new Set(sample.flatMap((record) => Object.keys(record)))];
-    return { format: 'jsonl', columns, sample };
+    // the whole file one object: an array of records in it, if there is one, else one line of JSON Lines
+    if (whole && lines.length === 1) {
+      const array = inspectJsonArray(head.subarray(bom), whole);
+      if (array.format !== null) {
+        return array;
+      }
+    }
+    return { format: 'jsonl', columns: columnsOf(sample), sample };
   }
   const delimiter = detectDelimiter(lines.slice(0, 20).join('\n') + '\n');
   if (delimiter === null) {
@@ -64,4 +78,38 @@ export function inspectHead(head: Uint8Array, whole: boolean): Inspection {
   }
   const [header = [], ...rows] = lines.slice(0, 11).map((line) => parseRecord(line, delimiter));
   return { format: 'csv', delimiter, columns: header.map((name) => name.trim()), sample: rows };
+}
+
+function columnsOf(sample: readonly Record<string, string>[]): string[] {
+  return [...new Set(sample.flatMap((record) => Object.keys(record)))];
+}
+
+/** A JSON file with an array of records: the first records that are complete in the head. */
+function inspectJsonArray(bytes: Uint8Array, whole: boolean): Inspection {
+  const walker = new JsonRecords();
+  let records: number[];
+  try {
+    records = walker.walk(bytes, null, false).records;
+  } catch (error) {
+    return { format: null, reason: error instanceof Error ? error.message : String(error) };
+  }
+  const sample: Record<string, string>[] = [];
+  for (let index = 0; index < records.length && sample.length < 20; index += 2) {
+    try {
+      sample.push(flattenJson(parseJson(decodeRecord(bytes.subarray(records[index], records[index + 1])).text)));
+    } catch {
+      // not valid JSON: the scan counts such records as unparsable
+    }
+  }
+  if (sample.length > 0) {
+    return { format: 'json', columns: columnsOf(sample), sample };
+  }
+  if (!whole) {
+    return { format: null, reason: 'no complete JSON record at the start of the file', incomplete: true };
+  }
+  return {
+    format: null,
+    reason:
+      walker.level < 0 ? 'JSON, but no array of objects (records) in it' : 'JSON, but its records are not valid JSON',
+  };
 }
