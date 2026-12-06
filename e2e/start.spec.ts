@@ -98,7 +98,7 @@ test('any other build has no imprint, privacy policy or support link, and none o
   for (const src of scripts) {
     const code = await (await request.get(src)).text();
     expect(code).not.toContain('Hoyerswerda');
-    expect(code).not.toContain('deltastic@fabelhaft.io');
+    expect(code).not.toContain('overthyme@fabelhaft.io');
     expect(code).not.toContain('ko-fi.com');
   }
 });
@@ -130,9 +130,9 @@ test('the footer links the imprint, in English and German, with the address and 
     await expect(version.getByRole('heading', { name: heading })).toBeVisible();
     await expect(version.locator('address')).toContainText('02977 Hoyerswerda');
     await expect(version.locator('address')).toContainText(country);
-    await expect(version.getByRole('link', { name: 'deltastic@fabelhaft.io' })).toHaveAttribute(
+    await expect(version.getByRole('link', { name: 'overthyme@fabelhaft.io' })).toHaveAttribute(
       'href',
-      'mailto:deltastic@fabelhaft.io',
+      'mailto:overthyme@fabelhaft.io',
     );
   }
   await page.getByRole('link', { name: 'Back to the start' }).click();
