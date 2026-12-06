@@ -238,8 +238,8 @@ page and again whenever an option changes (cheap: the hits are bounded by the hi
 `ui/history/HistoryView.tsx`: per key value (a select when several were searched), the options, then four views in
 ARIA tabs (arrow keys / Home / End), an order toggle (oldest / newest first) and an export menu.
 
-- **Order of the files** (`ui/FilesPanel.tsx`, under "Show the files"): the list's order is the order the history
-  reads the files in. Buttons sort it (`sortEntries` in `ui/files.ts`: name, date in the name, modification date,
+- **Order of the files** (`ui/FilesPanel.tsx`, behind the "Show the files" button; "Clear" removes the files): the
+  list's order is the order the history reads the files in. Buttons sort it (`sortEntries` in `ui/files.ts`: name, date in the name, modification date,
   and after a search with a timestamp column the timestamp of each file's first record; files a sort can't place
   last), then rows are dragged (HTML drag and drop) or moved with their arrow buttons (keyboard, touch; focus stays
   on the moved row's button, a live region says where it went). A new order needs no new search: `HistoryPage`

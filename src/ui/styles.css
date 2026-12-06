@@ -648,17 +648,25 @@ button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
 .files-summary {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-3);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
 }
 
-.files-panel details {
+/* the summary's buttons ("Show the files", "Clear") and the list's (include, sort): smaller than the main ones */
+.files-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.files-buttons button,
+.files-actions button {
+  padding: 0.25rem 0.8rem;
+  font-size: var(--text-m);
+}
+
+#file-list-panel {
   margin-top: var(--space-2);
-}
-
-.files-panel summary {
-  cursor: pointer;
-  color: var(--link);
 }
 
 .files-actions {
@@ -666,11 +674,6 @@ button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
   flex-wrap: wrap;
   gap: var(--space-2);
   margin: var(--space-2) 0;
-}
-
-.files-actions button {
-  padding: 0.25rem 0.8rem;
-  font-size: var(--text-m);
 }
 
 .files-panel .hint {

@@ -33,6 +33,7 @@ export function FilesPanel({ entries, onChange, onReorder, onRemove, disabled, f
   const bytes = included.reduce((sum, entry) => sum + entry.file.size, 0);
   const setAll = (value: boolean) => onChange(entries.map((entry) => ({ ...entry, included: value })));
 
+  const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState<number | null>(null);
   const [drop, setDrop] = useState<{ position: number; after: boolean } | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -83,12 +84,22 @@ export function FilesPanel({ entries, onChange, onReorder, onRemove, disabled, f
         {included.length < entries.length && (
           <span className="muted"> ({formatNumber(entries.length - included.length)} left out)</span>
         )}
-        <button type="button" className="link" onClick={onRemove} disabled={disabled}>
-          Remove files
-        </button>
+        <span className="files-buttons">
+          <button
+            type="button"
+            className="secondary"
+            aria-expanded={open}
+            aria-controls="file-list-panel"
+            onClick={() => setOpen(!open)}
+          >
+            {open ? 'Hide the files' : 'Show the files'}
+          </button>
+          <button type="button" className="secondary" onClick={onRemove} disabled={disabled}>
+            Clear
+          </button>
+        </span>
       </div>
-      <details>
-        <summary>Show the files</summary>
+      <div id="file-list-panel" hidden={!open}>
         <div className="files-actions">
           <button type="button" className="secondary" onClick={() => setAll(true)} disabled={disabled}>
             Include all
@@ -210,7 +221,7 @@ export function FilesPanel({ entries, onChange, onReorder, onRemove, disabled, f
         <p className="visually-hidden" aria-live="polite">
           {announcement}
         </p>
-      </details>
+      </div>
     </section>
   );
 }

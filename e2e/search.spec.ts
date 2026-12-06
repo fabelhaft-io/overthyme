@@ -33,6 +33,26 @@ test('files can be left out, and a file without the key column is reported', asy
   await expect(page.getByTestId('problems')).toContainText('other.csv: no column "sku"');
 });
 
+test('the list of files is shown and hidden with a button, and "Clear" starts over', async ({ page }) => {
+  await page.goto('./');
+  await chooseFiles(page, snapshots(2));
+  const panel = page.getByTestId('files-panel');
+  const show = panel.getByRole('button', { name: 'Show the files' });
+  await expect(show).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel.getByRole('list', { name: 'Files in order' })).toBeHidden();
+  await show.click();
+  const hide = panel.getByRole('button', { name: 'Hide the files' });
+  await expect(hide).toHaveAttribute('aria-expanded', 'true');
+  await expect(panel.getByRole('list', { name: 'Files in order' }).getByRole('listitem')).toHaveCount(2);
+  await hide.click();
+  await expect(panel.getByRole('list', { name: 'Files in order' })).toBeHidden();
+  await findHistory(page, '4711');
+  await panel.getByRole('button', { name: 'Clear' }).click();
+  await expect(page.getByTestId('welcome')).toBeVisible();
+  await expect(page.getByTestId('files-panel')).toHaveCount(0);
+  await expect(page.getByTestId('history')).toHaveCount(0);
+});
+
 test('dropped files are searched like chosen ones', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('drop-zone').evaluate((zone) => {
