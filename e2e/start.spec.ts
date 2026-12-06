@@ -78,7 +78,7 @@ test('the GitHub link opens in a new tab, without access to this page', async ({
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 });
 
-test('"More from fabelhaft" links the overview of the other tools, in a new tab, at the right of the footer', async ({
+test('"More from fabelhaft" links the overview of the other tools, in a new tab: at the right of the footer, a button on a phone', async ({
   page,
 }) => {
   await page.goto('./');
@@ -92,6 +92,14 @@ test('"More from fabelhaft" links the overview of the other tools, in a new tab,
   expect(
     Math.abs((linkBox?.x ?? 0) + (linkBox?.width ?? 0) - ((footerBox?.x ?? 0) + (footerBox?.width ?? 0))),
   ).toBeLessThan(2);
+
+  // on a phone: a green button as wide as the footer instead, the one link of that name
+  await page.setViewportSize({ width: 375, height: 740 });
+  await expect(link).toHaveCount(1);
+  await expect(link).toHaveClass('more-from-button');
+  await expect(link).toHaveAttribute('href', 'https://fabelhaft-io.github.io/overview/');
+  await expect(link).toHaveCSS('background-color', 'rgb(88, 127, 69)');
+  expect((await link.boundingBox())?.width).toBeCloseTo((await footer.boundingBox())?.width ?? 0, 0);
 });
 
 test('any other build has no imprint, privacy policy or support link, and none of the operator data', async ({
