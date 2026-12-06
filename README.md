@@ -1,6 +1,6 @@
 # <img src="docs/logo.svg" alt="overthyme" width="280" height="56">
 
-**How one record changed over time - across hundreds of files, or within one export, in your browser.**
+**How one record changed over time - across hundreds of files, or within one export, in your browser. Perfect for CSV, JSON and XML.**
 
 Drop in a folder of exports - a year of daily snapshots, a pile of change logs, or one export of a temporal table -
 name the record you care about (a key column and its value, say `sku = 4711`) and a timestamp column, and overthyme

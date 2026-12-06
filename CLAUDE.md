@@ -424,5 +424,6 @@ Not planned: **Excel** (`.xlsx`). Large exports are CSV anyway, and a spreadshee
 ## Naming
 
 The project is called `overthyme` (lowercase in code, package names, URLs and images; "overthyme" in texts) - a pun
-on "over time". Tagline: "How one record changed over time - across hundreds of files, in your browser." Check
+on "over time". Tagline: "How one record changed over time - across hundreds of files, or within one export. Perfect for CSV,
+JSON and XML." Check
 that `overthyme` is free on npm before publishing anything under it.

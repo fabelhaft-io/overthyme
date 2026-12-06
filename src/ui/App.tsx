@@ -39,7 +39,10 @@ export function App() {
             <Wordmark />
           </a>
         </h1>
-        <p className="tagline">How one record changed over time - across hundreds of files, or within one export.</p>
+        <p className="tagline">
+          How one record changed over time - across hundreds of files, or within one export. Perfect for CSV, JSON and
+          XML.
+        </p>
         <p className="privacy">Your files never leave this browser.</p>
         <div className="header-actions">
           {/* the support link: only in the official build (`official.ts`) */}
