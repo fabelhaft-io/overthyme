@@ -138,7 +138,7 @@ export function HistoryPage({ onResultShown }: Props) {
             Drop in a folder of exports - a year of daily snapshots, a pile of change logs - name the record you care
             about and see every version of it, and what changed from one to the next.
           </p>
-          <p>
+          <p className="try">
             <button type="button" className="secondary" onClick={tryExample}>
               Try an example
             </button>{' '}

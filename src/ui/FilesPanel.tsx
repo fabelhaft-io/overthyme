@@ -94,7 +94,7 @@ export function FilesPanel({ entries, onChange, onReorder, onRemove, disabled, f
           >
             {open ? 'Hide the files' : 'Show the files'}
           </button>
-          <button type="button" className="secondary" onClick={onRemove} disabled={disabled}>
+          <button type="button" className="primary" onClick={onRemove} disabled={disabled}>
             Clear
           </button>
         </span>

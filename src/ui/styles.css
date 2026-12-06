@@ -507,7 +507,7 @@ button.chip:not(:disabled):hover .count {
   color: var(--hover-fg);
 }
 
-/* the main button, once it can act: in the accent (Find history; Cancel stays secondary) */
+/* the main buttons, once they can act: in the accent (Find history, Clear; Cancel stays secondary) */
 button.primary:not(:disabled) {
   background: var(--accent-fill);
   border-color: var(--accent-fill);
@@ -596,6 +596,10 @@ button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
 
 .welcome p {
   margin: 0;
+}
+
+.welcome .try {
+  margin-top: var(--space-3);
 }
 
 .drop-zone {
