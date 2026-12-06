@@ -4,8 +4,12 @@ import { TIMESTAMP_FORMATS, type TimestampFormat } from '../../core/history/time
 interface Props {
   options: HistoryOptions;
   onChange: (options: HistoryOptions) => void;
-  /** every field of the records found */
+  /** every field of the records found (JSON columns expanded, if they are) */
   fields: string[];
+  /** the columns of the records found, as they are in the files */
+  columns: string[];
+  /** a column holds JSON: offer to expand it */
+  hasJson: boolean;
   /** the format detected from the values, shown with "detected" */
   detected: TimestampFormat | null;
 }
@@ -16,9 +20,9 @@ const MODES: Record<HistoryMode, { label: string; hint: string }> = {
 };
 
 /** How the files are read: snapshots or change log, their order, the timestamp format, what to ignore. */
-export function HistoryOptionsBar({ options, onChange, fields, detected }: Props) {
+export function HistoryOptionsBar({ options, onChange, fields, columns, hasJson, detected }: Props) {
   const set = (patch: Partial<HistoryOptions>) => onChange({ ...options, ...patch });
-  const comparable = fields.filter((field) => field !== options.timestampField);
+  const comparable = fields.filter((field) => field !== options.timestampField && field !== options.periodEndField);
   return (
     <fieldset className="history-options" data-testid="history-options">
       <legend>How to read the files</legend>
@@ -53,7 +57,35 @@ export function HistoryOptionsBar({ options, onChange, fields, detected }: Props
             </select>
           </label>
         )}
+        {options.mode === 'log' && options.timestampField !== null && (
+          <label>
+            <span>Valid until (temporal tables)</span>
+            <select
+              value={options.periodEndField ?? ''}
+              onChange={(event) => set({ periodEndField: event.target.value || null })}
+            >
+              <option value="">none</option>
+              {columns
+                .filter((column) => column !== options.timestampField)
+                .map((column) => (
+                  <option key={column} value={column}>
+                    {column}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
         <div className="checks">
+          {hasJson && (
+            <label>
+              <input
+                type="checkbox"
+                checked={options.expandJson}
+                onChange={(event) => set({ expandJson: event.target.checked })}
+              />
+              Compare JSON in columns field by field
+            </label>
+          )}
           <label>
             <input type="checkbox" checked={options.trim} onChange={(event) => set({ trim: event.target.checked })} />
             Ignore leading and trailing spaces

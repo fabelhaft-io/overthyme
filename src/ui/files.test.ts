@@ -22,6 +22,9 @@ describe('files', () => {
     expect(guessTimestampColumn(['sku', 'Datum'])).toBe('Datum');
     expect(guessTimestampColumn(['sku', 'at'])).toBe('at');
     expect(guessTimestampColumn(['sku', 'price'])).toBeNull();
+    // temporal tables: the start of the period, though its end matches too
+    expect(guessTimestampColumn(['id', 'SysEndTime', 'SysStartTime'])).toBe('SysStartTime');
+    expect(guessTimestampColumn(['id', 'Data', 'ValidFrom', 'ValidTo'])).toBe('ValidFrom');
   });
 
   it('sorts by the date in the name, modification date or first record, files it cannot place last', () => {

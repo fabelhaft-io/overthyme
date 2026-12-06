@@ -3,6 +3,7 @@ import {
   buildHistory,
   DEFAULT_HISTORY_OPTIONS,
   guessMode,
+  guessPeriodEnd,
   type HistoryFile,
   type HistoryHit,
   type HistoryOptions,
@@ -149,6 +150,98 @@ describe('buildHistory (change log)', () => {
   });
 });
 
+describe('buildHistory (temporal tables)', () => {
+  const at = (day: number) => `2026-01-${String(day).padStart(2, '0')} 08:00:00.0000000`;
+  const OPEN = '9999-12-31 23:59:59.9999999';
+  const row = (price: string, from: number, to: string, line: number) =>
+    hit(0, { id: '7', price, ValidFrom: at(from), ValidTo: to }, line);
+  const temporal = (extra: Partial<HistoryOptions> = {}) =>
+    options({ mode: 'log', timestampField: 'ValidFrom', periodEndField: 'ValidTo', ...extra });
+
+  it('shows a deletion where a period ends before the next starts, and ignores the period end', () => {
+    // the current row first, as FOR SYSTEM_TIME ALL returns them
+    const hits = [
+      row('3', 20, OPEN, 2),
+      row('1', 1, at(5), 3),
+      // an update that changed nothing: same values, a new period
+      row('1', 5, at(10), 4),
+      row('2', 10, at(12), 5),
+      // deleted on the 12th, inserted again on the 20th
+    ];
+    expect(brief(buildHistory([file('t.csv')], hits, temporal()))).toEqual([
+      'first[0-1]',
+      'changed[2-2] price:1>2',
+      'removed[3-3]',
+      'back[4-4] price:2>3',
+    ]);
+    const history = buildHistory([file('t.csv')], hits, temporal());
+    expect(history.observations[3]?.timestamp).toBe(at(12));
+    // without the period end: the gap goes unseen
+    expect(brief(buildHistory([file('t.csv')], hits, temporal({ periodEndField: null })))).toEqual([
+      'first[0-0]',
+      'changed[1-1] ValidTo:2026-01-05 08:00:00.0000000>2026-01-10 08:00:00.0000000',
+      'changed[2-2] price:1>2 ValidTo:2026-01-10 08:00:00.0000000>2026-01-12 08:00:00.0000000',
+      `changed[3-3] price:2>3 ValidTo:2026-01-12 08:00:00.0000000>${OPEN}`,
+    ]);
+  });
+
+  it('a record whose last period ended was deleted then; an open or empty end is still valid', () => {
+    expect(brief(buildHistory([file('t.csv')], [row('1', 1, at(3), 2)], temporal()))).toEqual([
+      'first[0-0]',
+      'removed[1-1]',
+    ]);
+    expect(brief(buildHistory([file('t.csv')], [row('1', 1, '', 2)], temporal()))).toEqual(['first[0-0]']);
+    expect(brief(buildHistory([file('t.csv')], [row('1', 1, OPEN, 2)], temporal()))).toEqual(['first[0-0]']);
+  });
+
+  it('guesses the period end column', () => {
+    expect(guessPeriodEnd(['id', 'ValidFrom', 'ValidTo'])).toBe('ValidTo');
+    expect(guessPeriodEnd(['id', 'SysStartTime', 'SysEndTime'])).toBe('SysEndTime');
+    expect(guessPeriodEnd(['id', 'gueltig_bis'])).toBe('gueltig_bis');
+    expect(guessPeriodEnd(['id', 'updated_at'])).toBeNull();
+  });
+});
+
+describe('buildHistory (JSON in columns)', () => {
+  const files = ['d1', 'd2', 'd3'].map((name) => file(`${name}.csv`));
+  const data = (price: string, lead: number, tags = '["herb"]') =>
+    `{"price": ${price}, "tags": ${tags}, "suppliers": [{"id": "S-12", "lead_days": ${lead}}], "size": {"g": 50}}`;
+
+  it('compares a JSON column field by field, numbers as written', () => {
+    const hits = [
+      hit(0, { id: '7', Data: data('2.50', 5) }),
+      hit(1, { id: '7', Data: data('2.50', 7) }),
+      hit(2, { id: '7', Data: data('2.79', 7, '["herb","organic"]') }),
+    ];
+    const history = buildHistory(files.slice(0, 3), hits, options());
+    expect(history.fields).toEqual([
+      'id',
+      'Data.price',
+      'Data.tags',
+      'Data.suppliers[0].id',
+      'Data.suppliers[0].lead_days',
+      'Data.size.g',
+    ]);
+    expect(brief(history)).toEqual([
+      'first[0-0]',
+      'changed[1-1] Data.suppliers[0].lead_days:5>7',
+      'changed[2-2] Data.price:2.50>2.79 Data.tags:["herb"]>["herb","organic"]',
+    ]);
+    // as one text, if asked
+    expect(buildHistory(files.slice(0, 3), hits, options({ expandJson: false })).fields).toEqual(['id', 'Data']);
+  });
+
+  it('leaves text that only looks like JSON as it is', () => {
+    const history = buildHistory(
+      files.slice(0, 1),
+      [hit(0, { id: '7', note: '{not json}', list: '[1, 2]' })],
+      options(),
+    );
+    expect(history.fields).toEqual(['id', 'note', 'list']);
+    expect(history.observations[0]?.fields).toEqual({ id: '7', note: '{not json}', list: '[1, 2]' });
+  });
+});
+
 describe('timestamps', () => {
   it('parses the usual formats', () => {
     const at = Date.UTC(2026, 2, 14, 8, 30);
@@ -163,6 +256,9 @@ describe('timestamps', () => {
     expect(parseTimestamp(String(at / 1000), 'unix-s')).toBe(at);
     expect(parseTimestamp(String(at), 'unix-ms')).toBe(at);
     expect(parseTimestamp('2026-02-31', 'iso')).toBeNull();
+    // SQL Server datetime2(7): fractions truncated, so a period's open end stays in 9999
+    expect(parseTimestamp('2026-03-14 08:30:00.1239999', 'iso')).toBe(at + 123);
+    expect(parseTimestamp('9999-12-31 23:59:59.9999999', 'iso')).toBe(Date.UTC(9999, 11, 31, 23, 59, 59, 999));
     expect(parseTimestamp('soon', 'iso')).toBeNull();
   });
 

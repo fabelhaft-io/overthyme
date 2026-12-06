@@ -602,6 +602,10 @@ button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
   margin-top: var(--space-3);
 }
 
+.welcome .try + .try {
+  margin-top: var(--space-2);
+}
+
 .drop-zone {
   border: 2px dashed var(--border);
   border-radius: var(--radius-l);

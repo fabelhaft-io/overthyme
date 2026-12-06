@@ -3,10 +3,12 @@ import {
   buildHistory,
   DEFAULT_HISTORY_OPTIONS,
   guessMode,
+  guessPeriodEnd,
   type HistoryFile,
   type HistoryHit,
   type HistoryOptions,
 } from '../../core/history/history.ts';
+import { looksLikeJson } from '../../core/formats/jsonl.ts';
 import { detectTimestampFormat } from '../../core/history/timestamp.ts';
 import { saveBlob } from '../download.ts';
 import { formatNumber } from '../format.ts';
@@ -91,9 +93,22 @@ export function HistoryView({ scan, fileOrder }: Props) {
     return scan.hits.filter((hit) => hit.value === selected).map(({ file, line, fields }) => ({ file, line, fields }));
   }, [scan, revision, selected]);
   const timestampField = scan.spec.timestampField;
+  // the columns of the records as found (before JSON in them is expanded), and whether any holds JSON
+  const columns = useMemo(() => [...new Set(hits.flatMap((hit) => Object.keys(hit.fields)))], [hits]);
+  const hasJson = useMemo(
+    () => hits.some((hit) => Object.values(hit.fields).some((value) => looksLikeJson(value))),
+    [hits],
+  );
   const options = useMemo<HistoryOptions>(
-    () => ({ ...DEFAULT_HISTORY_OPTIONS, timestampField, mode: guessMode(hits), ...overrides, fileOrder }),
-    [hits, timestampField, overrides, fileOrder],
+    () => ({
+      ...DEFAULT_HISTORY_OPTIONS,
+      timestampField,
+      mode: guessMode(hits),
+      periodEndField: timestampField === null ? null : guessPeriodEnd(columns),
+      ...overrides,
+      fileOrder,
+    }),
+    [hits, timestampField, columns, overrides, fileOrder],
   );
   const detected = useMemo(
     () => (timestampField === null ? null : detectTimestampFormat(hits.map((hit) => hit.fields[timestampField] ?? ''))),
@@ -142,7 +157,11 @@ export function HistoryView({ scan, fileOrder }: Props) {
   };
 
   const paths = scan.files.map((entry) => entry.path);
-  const hidden = [scan.spec.keyField, ...(timestampField === null ? [] : [timestampField])];
+  const hidden = [
+    scan.spec.keyField,
+    ...(timestampField === null ? [] : [timestampField]),
+    ...(options.periodEndField === null ? [] : [options.periodEndField]),
+  ];
   const source: ExportSource = { history, mode: options.mode, paths, keyField: scan.spec.keyField, value };
   const present = history.versions.filter((version) => version.fields !== null).length;
   const seenIn = new Set(hits.map((hit) => hit.file)).size;
@@ -190,7 +209,14 @@ export function HistoryView({ scan, fileOrder }: Props) {
             {plural(seenIn, 'file', 'files')}
             {options.mode === 'snapshots' && seenIn < files.length && ` of ${formatNumber(files.length)}`}
           </p>
-          <HistoryOptionsBar options={options} onChange={changeOptions} fields={history.fields} detected={detected} />
+          <HistoryOptionsBar
+            options={options}
+            onChange={changeOptions}
+            fields={history.fields}
+            columns={columns}
+            hasJson={hasJson}
+            detected={detected}
+          />
           {timestampProblem && <p className="callout">{timestampProblem}</p>}
           {options.mode === 'snapshots' && history.duplicateFiles > 0 && (
             <p className="callout">

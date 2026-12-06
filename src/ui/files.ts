@@ -138,6 +138,10 @@ export function guessKeyColumn(columns: readonly string[]): string {
 /** A guess at the timestamp column, or null. */
 export function guessTimestampColumn(columns: readonly string[]): string | null {
   return (
+    // the start of a temporal table's period first: its end matches "time" too
+    columns.find((column) =>
+      /^(valid_?from|sys_?start_?time|period_?start|start_?time|g(ue|ü)ltig_?ab)$/i.test(column),
+    ) ??
     columns.find((column) => /(timestamp|updated|modified|changed|created|date|time|datum|zeit|stand)/i.test(column)) ??
     columns.find((column) => /(_at|^at|^ts|^when)$/i.test(column)) ??
     null

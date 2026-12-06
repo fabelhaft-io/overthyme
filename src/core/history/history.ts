@@ -1,3 +1,4 @@
+import { expandJsonColumns } from '../formats/jsonl.ts';
 import { detectTimestampFormat, parseTimestamp, type TimestampFormat } from './timestamp.ts';
 
 /**
@@ -37,6 +38,14 @@ export interface HistoryOptions {
    */
   fileOrder: readonly number[];
   timestampField: string | null;
+  /**
+   * change log: the end of each record's validity (a temporal table's `ValidTo` / `SysEndTime`), in the format of
+   * the timestamp field. A record that ends before the next one starts - or before 9999, the open end - was
+   * deleted then. Like the timestamp field, it never makes a new version.
+   */
+  periodEndField: string | null;
+  /** columns holding JSON objects / arrays are compared field by field (`Data.price`), not as one text */
+  expandJson: boolean;
   /** null: detected from the values */
   timestampFormat: TimestampFormat | null;
   /** fields whose changes don't make a new version (the timestamp field never does) */
@@ -50,6 +59,8 @@ export const DEFAULT_HISTORY_OPTIONS: HistoryOptions = {
   mode: 'snapshots',
   fileOrder: [],
   timestampField: null,
+  periodEndField: null,
+  expandJson: true,
   timestampFormat: null,
   ignoredFields: [],
   trim: true,
@@ -175,9 +186,10 @@ export function fieldChanges(
 /** The history of the records found for one key value. */
 export function buildHistory(
   files: readonly HistoryFile[],
-  hits: readonly HistoryHit[],
+  found: readonly HistoryHit[],
   options: HistoryOptions,
 ): History {
+  const hits = options.expandJson ? found.map((hit) => ({ ...hit, fields: expandJsonColumns(hit.fields) })) : found;
   const timestampField = options.timestampField;
   const samples =
     timestampField === null
@@ -239,6 +251,9 @@ export function buildHistory(
         (ranks[a.file] ?? 0) - (ranks[b.file] ?? 0) ||
         (a.line ?? 0) - (b.line ?? 0),
     );
+    if (options.periodEndField !== null) {
+      observations.splice(0, observations.length, ...withDeletions(observations, options.periodEndField, parse));
+    }
   }
   const untimed =
     timestampField === null
@@ -248,6 +263,9 @@ export function buildHistory(
   const ignored = new Set(options.ignoredFields);
   if (timestampField !== null) {
     ignored.add(timestampField);
+  }
+  if (options.periodEndField !== null) {
+    ignored.add(options.periodEndField);
   }
   const versions: Version[] = [];
   let currentKey: string | null = null;
@@ -278,6 +296,44 @@ export function buildHistory(
   });
 
   return { observations, versions, fields, timestampFormat: format, untimed, duplicateFiles };
+}
+
+/** From 9999-01-01 on, a period's end means "still valid" (SQL Server writes 9999-12-31 23:59:59.9999999). */
+const OPEN_END = Date.UTC(9999, 0, 1);
+
+/**
+ * The observations of a change log (in time order) with an absence after each record whose period ends before the
+ * next one starts (deleted, maybe inserted again later) - or ends at all, for the last one. An empty or open end,
+ * or one that doesn't parse, says the record was still valid.
+ */
+function withDeletions(
+  observations: readonly Observation[],
+  periodEndField: string,
+  parse: (text: string | null | undefined) => number | null,
+): Observation[] {
+  const result: Observation[] = [];
+  observations.forEach((observation, index) => {
+    result.push(observation);
+    const text = observation.fields?.[periodEndField];
+    const end = parse(text);
+    if (observation.time === null || end === null || end >= OPEN_END) {
+      return;
+    }
+    const next = observations[index + 1];
+    if (next === undefined || next.time === null || next.time > end) {
+      result.push({ file: observation.file, line: null, fields: null, timestamp: text ?? null, time: end });
+    }
+  });
+  return result;
+}
+
+/** A guess at the column holding the end of a record's validity (temporal tables), or null. */
+export function guessPeriodEnd(fields: readonly string[]): string | null {
+  return (
+    fields.find((field) =>
+      /^(valid_?to|valid_?until|valid_?till|sys_?end_?time|period_?end|end_?time|g(ue|ü)ltig_?bis)$/i.test(field),
+    ) ?? null
+  );
 }
 
 /** A guess at the mode: change log if any file holds the record more than once, else snapshots. */

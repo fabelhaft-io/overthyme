@@ -224,6 +224,38 @@ test('"Try an example" makes files in the browser and shows the history of 4711'
   await expect(timeline).toContainText('status active → discontinued');
 });
 
+test('"Try a temporal table": one export with periods and a JSON column', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try a temporal table' }).click();
+  await expect(page.getByTestId('files-panel')).toContainText('1 file');
+  await page
+    .getByTestId('scan-progress')
+    .getByText(/^Searched/)
+    .waitFor();
+  const options = page.getByTestId('history-options');
+  await expect(options.getByRole('radio', { name: /Change log/ })).toBeChecked();
+  await expect(options.getByLabel('Valid until (temporal tables)')).toHaveValue('ValidTo');
+  await expect(options.getByLabel('Compare JSON in columns field by field')).toBeChecked();
+  // the update that changed nothing makes no version
+  await expect(page.getByTestId('history-summary')).toHaveText('6 versions · 7 records in 1 file');
+  const timeline = page.getByTestId('timeline');
+  await expect(timeline).toContainText('Data.stock 40 → 12');
+  await expect(timeline).toContainText('Data.price 2.49 → 2.79');
+  await expect(timeline).toContainText('gone');
+  await expect(timeline).toContainText('2026-03-02 06:00:00.0000000');
+  await expect(timeline).toContainText('back again');
+  await expect(timeline).toContainText('Data.suppliers[0].lead_days 5 → 7');
+  await expect(timeline).toContainText('Data.status active → discontinued');
+  await expect(timeline).not.toContainText('ValidTo');
+
+  // the JSON as one text: one long change instead
+  await options.getByLabel('Compare JSON in columns field by field').uncheck();
+  await expect(timeline).toContainText('Data {');
+  // without the period end, the deletion goes unseen
+  await options.getByLabel('Valid until (temporal tables)').selectOption('');
+  await expect(timeline).not.toContainText('gone');
+});
+
 test('while the search runs, the history found so far is shown as provisional', async ({ page }) => {
   await page.goto('./');
   // one large file, so the search takes a moment

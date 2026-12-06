@@ -57,6 +57,19 @@ for (const scheme of ['light', 'dark'] as const) {
       await expectNoViolations(page);
     });
 
+    test('a temporal table with a JSON column', async ({ page }) => {
+      await page.goto('./');
+      await page.getByRole('button', { name: 'Try a temporal table' }).click();
+      await page
+        .getByTestId('scan-progress')
+        .getByText(/^Searched/)
+        .waitFor();
+      await page.getByText('Ignore columns').click();
+      await expectNoViolations(page);
+      await page.getByRole('tab', { name: 'Table' }).click();
+      await expectNoViolations(page);
+    });
+
     test('the start page and a history on a phone', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 740 });
       await page.goto('./');

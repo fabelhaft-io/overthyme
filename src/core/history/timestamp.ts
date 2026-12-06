@@ -40,7 +40,8 @@ export function parseTimestamp(text: string, format: TimestampFormat): number | 
         return null;
       }
       const [, y, mo, d, h, mi, s, fraction, zone] = match;
-      const ms = fraction === undefined ? 0 : Math.round(Number(`0.${fraction}`) * 1000);
+      // truncated, not rounded: 23:59:59.9999999 (an open period's end) stays on its day
+      const ms = fraction === undefined ? 0 : Number(fraction.slice(0, 3).padEnd(3, '0'));
       const time = utc(number(y), number(mo), number(d), number(h), number(mi), number(s), ms);
       if (time === null || zone === undefined || zone.toUpperCase() === 'Z') {
         return time;

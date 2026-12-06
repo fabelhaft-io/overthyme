@@ -14,15 +14,17 @@ It is a sibling of **deltastic** (`../deltastic`, `fabelhaft-io/deltastic`), whi
 Same author, same license, same principles and stack: where this file says "as in deltastic", deltastic's
 `CLAUDE.md` is the reference and its code may be copied (see "Code from deltastic").
 
-**Current state: M6 (brand, ready for 0.1.0).** Files or a folder are dropped or chosen (or "Try an example" makes a
-synthetic set in the browser), listed (some can be left out), the first file gives the columns (CSV header, or
-the paths of the first JSON records - JSON Lines or one large array), and a key column, key value(s) and timestamp column are searched for by a pool of workers - with
-progress, cancel, the hit limit and failed files reported. Each key value's history is shown as it is found
-(provisional until the scan ends): a timeline, a version table, a field history with a step chart and the records
-found, in either order, with `n` / `p` through the versions and export as CSV / JSON; the options (snapshots or
-change log, file order, timestamp format, ignored columns, spaces, case) recompute it at once. Not yet released:
-CI, the Docker image and Pages come next, then the tag. Follow the stack and layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
-work is in `PLAN.md` (local, git-ignored - it may not exist in every clone).
+**Current state: M6 (brand, ready for 0.1.0).** Files or a folder are dropped or chosen (or one of two examples
+is made in the browser: daily snapshots, or a temporal table export with a JSON column), listed (some can be left
+out, the order sorted or arranged by hand), the first file gives the columns (CSV header, or the paths of the first
+JSON records - JSON Lines or one large array), and a key column, key value(s) and timestamp column are searched for
+by a pool of workers - with progress, cancel, the hit limit and failed files reported. Each key value's history is
+shown as it is found (provisional until the scan ends): a timeline, a version table, a field history with a step
+chart and the records found, in either order, with `n` / `p` through the versions and export as CSV / JSON; the
+options (snapshots or change log, timestamp format, a temporal table's period end, JSON columns field by field,
+ignored columns, spaces, case) recompute it at once. CI, the Docker image and Pages are set up; not yet released.
+Follow the stack and layout below; if a decision here turns out to be wrong, change this file in the same commit.
+The order of work is in `PLAN.md` (local, git-ignored - it may not exist in every clone).
 
 ## Principles (don't break these)
 
@@ -229,6 +231,19 @@ page and again whenever an option changes (cheap: the hits are bounded by the hi
   default) and, if asked, lower-cased. Each version lists the field changes (changed / added / removed) against the
   **last present version** - so "back again" shows what differs from before the gap, and nothing if the record came
   back unchanged. Changes are compared with the same normalization, but show the values as written.
+- **Temporal tables** (one export of `SELECT ... FOR SYSTEM_TIME ALL`): a change log in one file. The timestamp
+  column is the period's start (`ValidFrom`, `SysStartTime`, ... are guessed before other time-like names, since the
+  end matches "time" too), `periodEndField` its end (`ValidTo`, `SysEndTime`, `gueltig_bis`, ...: `guessPeriodEnd`,
+  changeable under "Valid until"). The period end never makes a version (it differs in every row, also after an
+  update that changed nothing). A record whose period ends before the next one starts - or the last one, if its
+  end isn't open (empty, or from 9999 on: SQL Server writes `9999-12-31 23:59:59.9999999`) - was deleted then: an
+  absence is inserted ("gone", then "back again" if it was inserted again). Fractions of seconds are truncated, not
+  rounded, so the open end stays in 9999.
+- **JSON in columns** (`expandJson`, on by default; the option shows only when a column holds JSON): a column whose
+  value is a JSON object (or an array of objects) is expanded into paths below its name (`expandJsonColumns` in
+  `formats/jsonl.ts`: `Data.price`, `Data.suppliers[0].lead_days`; arrays of objects by index, arrays of scalars stay
+  one field as JSON text), in the column's place, numbers as written. So a change deep in the JSON shows as that
+  field, can be ignored on its own and has a field history. Text that only looks like JSON stays as it is.
 - **Reported**: snapshots with the record more than once in a file (each record is an observation - "are these
   change logs?"), records whose timestamp doesn't parse, a timestamp column no format fits.
 - `src/core/history/readme.test.ts` generates the README's example (365 daily snapshots), scans and builds it.
@@ -268,6 +283,10 @@ ARIA tabs (arrow keys / Home / End), an order toggle (oldest / newest first) and
 - **Try an example** (`example.ts`): 120 daily snapshots of 240 articles made in the browser with a seeded random
   generator (nothing shipped or fetched); article 4711 changes stock and price, is gone for ten days, comes back at
   a new price and is discontinued. The search starts by itself once the columns are known.
+- **Try a temporal table** (`temporalExampleEntries`): one CSV export of a SQL Server temporal table - current rows
+  first, then the history, as SQL Server returns them - with `ValidFrom` / `ValidTo` and the raw data in a JSON
+  column `Data`; article 4711 changes inside the JSON, is deleted for ten days and inserted again, gets an update
+  that changes nothing, and is discontinued.
 
 ### Worker protocol
 
@@ -367,7 +386,8 @@ public after the first publish.
   so later queries for other keys read only the matching lines.
 - Keeping access to a folder across reloads (File System Access API handles in IndexedDB; Chromium only).
 - Excel (`.xlsx`) and XML inputs.
-- Database sources (SQL Server temporal tables): they need a server, so not in this app (principle 1).
+- Database sources (reading temporal tables directly): they need a server, so not in this app (principle 1) -
+  exports of them work (see "History").
 - A CLI on top of `core/`.
 
 ## Naming

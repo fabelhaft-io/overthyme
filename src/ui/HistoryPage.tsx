@@ -3,7 +3,7 @@ import type { Inspection } from '../core/formats/inspect.ts';
 import { LIMITS } from '../core/limits.ts';
 import { inspectFile } from '../core/scan/read.ts';
 import { DropZone } from './DropZone.tsx';
-import { EXAMPLE_KEY, exampleEntries } from './example.ts';
+import { EXAMPLE_KEY, exampleEntries, temporalExampleEntries } from './example.ts';
 import { guessKeyColumn, guessTimestampColumn, type FileEntry } from './files.ts';
 import { FilesPanel } from './FilesPanel.tsx';
 import { formatNumber } from './format.ts';
@@ -123,8 +123,8 @@ export function HistoryPage({ onResultShown }: Props) {
     }
   }, [startWhenReady, ready]);
 
-  const tryExample = () => {
-    changeFiles(exampleEntries());
+  const tryExample = (entries: FileEntry[]) => {
+    changeFiles(entries);
     setSettings({ ...EMPTY_SETTINGS, valuesText: EXAMPLE_KEY });
     setStartWhenReady(true);
   };
@@ -135,14 +135,20 @@ export function HistoryPage({ onResultShown }: Props) {
         <section className="welcome" data-testid="welcome">
           <h2>Follow one record through all your files</h2>
           <p>
-            Drop in a folder of exports - a year of daily snapshots, a pile of change logs - name the record you care
-            about and see every version of it, and what changed from one to the next.
+            Drop in a folder of exports - a year of daily snapshots, a pile of change logs, or one export of a temporal
+            table - name the record you care about and see every version of it, and what changed from one to the next.
           </p>
           <p className="try">
-            <button type="button" className="secondary" onClick={tryExample}>
+            <button type="button" className="secondary" onClick={() => tryExample(exampleEntries())}>
               Try an example
             </button>{' '}
             <span className="muted">120 daily stock snapshots, made up in your browser</span>
+          </p>
+          <p className="try">
+            <button type="button" className="secondary" onClick={() => tryExample(temporalExampleEntries())}>
+              Try a temporal table
+            </button>{' '}
+            <span className="muted">one export of a SQL Server temporal table with a JSON column</span>
           </p>
         </section>
       )}
