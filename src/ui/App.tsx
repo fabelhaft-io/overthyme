@@ -109,6 +109,16 @@ export function App() {
             </a>
           </>
         )}
+        {/* the other tools: on the right, on a line of its own where the footer wraps */}
+        <a
+          className="more-from"
+          href="https://fabelhaft-io.github.io/overview/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          More from fabelhaft <span aria-hidden="true">→</span>
+          <span className="visually-hidden"> (opens in a new tab)</span>
+        </a>
       </footer>
     </div>
   );

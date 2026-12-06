@@ -577,6 +577,18 @@ button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
   color: var(--fg);
 }
 
+/* pushed to the right; where the footer wraps, it starts the last line */
+.app-footer .more-from {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.app-footer .more-from:hover {
+  color: var(--fg);
+}
+
 /* --- start page, files, form ---------------------------------------------------------------------------------- */
 
 .history-page {

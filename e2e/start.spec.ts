@@ -78,6 +78,22 @@ test('the GitHub link opens in a new tab, without access to this page', async ({
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 });
 
+test('"More from fabelhaft" links the overview of the other tools, in a new tab, at the right of the footer', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const footer = page.getByRole('contentinfo');
+  const link = footer.getByRole('link', { name: 'More from fabelhaft (opens in a new tab)' });
+  await expect(link).toHaveAttribute('href', 'https://fabelhaft-io.github.io/overview/');
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  const linkBox = await link.boundingBox();
+  const footerBox = await footer.boundingBox();
+  expect(
+    Math.abs((linkBox?.x ?? 0) + (linkBox?.width ?? 0) - ((footerBox?.x ?? 0) + (footerBox?.width ?? 0))),
+  ).toBeLessThan(2);
+});
+
 test('any other build has no imprint, privacy policy or support link, and none of the operator data', async ({
   page,
   request,

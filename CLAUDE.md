@@ -173,6 +173,9 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
   whose values in the head are timestamps (if it has any), then a column whose values are dates.
 - The **licenses, imprint and privacy pages** hide the history page instead of unmounting it: the files, a running
   search and its result are there again on the way back (`n` / `p` don't act while it is hidden).
+- **Footer**: the GitHub repository, Licenses (official build: also Imprint, Privacy, Ko-fi), and at its right end
+  "More from fabelhaft" - the overview of the family's tools at <https://fabelhaft-io.github.io/overview/> (repo
+  `fabelhaft-io/overview`), on a line of its own where the footer wraps. External links open in a new tab.
 - **CSV without a header row**: detected when a value in the first row looks like data - a number or a date
   (`looksLikeHeader` in `formats/inspect.ts`; a row of text only counts as a header). The form's checkbox "The
   first row holds the column names" says otherwise. Without a header every row is data (`ScanSpec.header: false`),
