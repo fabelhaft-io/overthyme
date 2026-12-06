@@ -143,7 +143,8 @@ export async function readHead(
 export async function inspectFile(blob: Blob, name: string): Promise<Inspection> {
   for (let bytes = HEAD_BYTES; ; bytes *= 16) {
     const { head, whole } = await readHead(blob, isGzipName(name), bytes);
-    const inspection = inspectHead(head, whole);
+    // XML: a record element that may be inside a large first record is checked once with a longer head
+    const inspection = inspectHead(head, whole, whole || bytes > HEAD_BYTES);
     if (inspection.format !== null || !inspection.incomplete) {
       return inspection;
     }

@@ -67,6 +67,13 @@ describe('export', () => {
         ],
       }),
     ).toBe('a,b\r\n"x, y","say ""hi"""\r\n" padded","line\nbreak"\r\n');
+    // formulas stay text in a spreadsheet, numbers stay numbers
+    expect(
+      toCsv({
+        columns: ['=a'],
+        rows: [['=HYPERLINK("http://x","y")'], ['+1+2'], ['@SUM(1)'], ['-1.5'], ['+3'], ['- x']],
+      }),
+    ).toBe(`'=a\r\n"'=HYPERLINK(""http://x"",""y"")"\r\n'+1+2\r\n'@SUM(1)\r\n-1.5\r\n+3\r\n'- x\r\n`);
     const csv = new Uint8Array(await exportBlob(source(), 'records', 'csv').arrayBuffer());
     expect([...csv.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const json = JSON.parse(await exportBlob(source(), 'versions', 'json').text()) as ReturnType<typeof versionsJson>;

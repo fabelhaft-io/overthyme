@@ -64,7 +64,12 @@ export function HistoryPage({ onResultShown }: Props) {
       return { columns: [], samples: {} };
     }
     if (result.format !== 'csv') {
-      return { columns: result.columns, samples: {} };
+      // JSON and XML: the values of the first records, to check a guessed timestamp column by
+      const byPath: Record<string, string[]> = {};
+      for (const column of result.columns) {
+        byPath[column] = result.sample.map((record) => record[column] ?? '');
+      }
+      return { columns: result.columns, samples: byPath };
     }
     const layout = csvLayout(result.rows, header ?? true);
     const byColumn: Record<string, string[]> = {};

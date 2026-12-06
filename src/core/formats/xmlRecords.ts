@@ -314,12 +314,22 @@ export class XmlRecords {
 /**
  * Which elements of an XML file are its records, from its head (`whole`: the whole file): the element that repeats
  * under one parent and has attributes or child elements, the shallowest of them (then the most frequent) - or, in a
- * file with a single record, the root's first child with attributes or children, or else the root itself. Null if
- * nothing repeats (`whole`: and nothing has fields either).
+ * file with a single record, the root's first child with attributes or children, or else the root itself. Elements
+ * of text only (`<author>A</author><author>B</author>`) are fields, never records. Null if nothing repeats
+ * (`whole`: and nothing has fields either).
+ *
+ * `doubtful`: the head ends inside an element that may be the first record - one below the root, seen once, still
+ * open, with children of several names (`<product><isbn/><contributor/><contributor/>...` cut off). What repeats
+ * inside it may be its fields, not the records: a longer head would tell. (A wrapper with fields of its own before
+ * its records looks the same, so a longer head is read only once, see `inspectFile`.)
  */
-export function findRecordElement(head: Uint8Array, whole: boolean): XmlRecordElement | null {
+export function findRecordElement(
+  head: Uint8Array,
+  whole: boolean,
+): { record: XmlRecordElement; doubtful: boolean } | null {
   interface Seen {
     name: string;
+    path: string;
     depth: number;
     count: number;
     /** has attributes or child elements */
@@ -327,7 +337,8 @@ export function findRecordElement(head: Uint8Array, whole: boolean): XmlRecordEl
     order: number;
   }
   const seen = new Map<string, Seen>();
-  const stack: { path: string; element: Seen }[] = [];
+  /** the open elements, with the names of their children so far */
+  const stack: { path: string; element: Seen; children: Set<string> }[] = [];
   const markup = new Markup();
   for (let p = 0; p < head.length;) {
     const lt = head.indexOf(LT, p);
@@ -341,16 +352,17 @@ export function findRecordElement(head: Uint8Array, whole: boolean): XmlRecordEl
       const path = `${parent?.path ?? ''}/${name}`;
       let element = seen.get(path);
       if (!element) {
-        element = { name, depth: stack.length, count: 0, structured: false, order: seen.size };
+        element = { name, path, depth: stack.length, count: 0, structured: false, order: seen.size };
         seen.set(path, element);
       }
       element.count++;
       element.structured ||= markup.attributes;
       if (parent) {
         parent.element.structured = true;
+        parent.children.add(name);
       }
       if (!markup.selfClosing) {
-        stack.push({ path, element });
+        stack.push({ path, element, children: new Set() });
       }
     } else if (markup.kind === END) {
       stack.pop();
@@ -358,18 +370,27 @@ export function findRecordElement(head: Uint8Array, whole: boolean): XmlRecordEl
   }
   const elements = [...seen.values()];
   const repeated = elements
-    .filter((element) => element.count >= 2)
-    .sort(
-      (a, b) =>
-        Number(b.structured) - Number(a.structured) || a.depth - b.depth || b.count - a.count || a.order - b.order,
-    );
+    .filter((element) => element.count >= 2 && element.structured)
+    .sort((a, b) => a.depth - b.depth || b.count - a.count || a.order - b.order);
   const found =
     repeated[0] ??
     (whole
       ? (elements.find((element) => element.depth === 1 && element.structured) ??
         elements.find((element) => element.depth === 0 && element.structured))
       : undefined);
-  return found ? { name: found.name, depth: found.depth } : null;
+  if (!found) {
+    return null;
+  }
+  const doubtful =
+    !whole &&
+    stack.some(
+      (open) =>
+        open.element.depth >= 1 &&
+        open.element.count === 1 &&
+        open.children.size > 1 &&
+        found.path.startsWith(`${open.path}/`),
+    );
+  return { record: { name: found.name, depth: found.depth }, doubtful };
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };

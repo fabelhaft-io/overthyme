@@ -90,6 +90,15 @@ export function parseTimestamp(text: string, format: TimestampFormat): number | 
 }
 
 /**
+ * What {@link parseTimestamp} cuts off an ISO timestamp: the digits of its fraction below the millisecond, as
+ * nanoseconds (`.1234567` -> 456 700) - to order times that are equal to the millisecond. 0 for other formats.
+ */
+export function subMillisecond(text: string, format: TimestampFormat): number {
+  const fraction = format === 'iso' ? ISO.exec(text.trim())?.[7] : undefined;
+  return fraction === undefined ? 0 : Number(fraction.padEnd(9, '0').slice(3));
+}
+
+/**
  * The format most of `samples` parse in (ties: the order of {@link TIMESTAMP_FORMATS}), or null if none parses at
  * least half of them. Day-first and month-first dates both parse `03/04/2026`: the one that parses more decides.
  */

@@ -154,6 +154,26 @@ test('the version table marks changed cells, and n / p step through the versions
   await expect(current).toBeFocused();
 });
 
+test('the files and the history are still there after a visit to the licenses page', async ({ page }) => {
+  await page.goto('./');
+  await chooseFiles(page, snapshots(7));
+  await findHistory(page, '4711');
+  await page.getByRole('tab', { name: 'Table' }).click();
+  await page.getByRole('button', { name: 'Newest first' }).click();
+  await page.keyboard.press('n');
+  const table = page.getByTestId('version-table');
+  await expect(table.locator('tr[aria-current="true"]')).toContainText('2026-01-06');
+
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Licenses', exact: true }).click();
+  await expect(page.getByTestId('history')).toBeHidden();
+  // n / p don't step through the hidden history
+  await page.keyboard.press('n');
+  await page.goBack();
+  await expect(page.getByTestId('history-summary')).toHaveText('3 versions · 7 records in 7 files');
+  await expect(page.getByTestId('files-panel')).toContainText('7 files');
+  await expect(table.locator('tr[aria-current="true"]')).toContainText('2026-01-06');
+});
+
 test('tabs switch with the arrow keys', async ({ page }) => {
   await page.goto('./');
   await chooseFiles(page, snapshots(3));

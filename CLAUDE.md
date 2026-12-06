@@ -166,6 +166,13 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
   column are picked from a list. Other files are matched **by column name**; a file without the key column is
   reported and skipped, not silently ignored. The key value is typed in; several values (one per line) are searched
   in the same pass.
+- **Guessed columns** (`files.ts`): the key column by an identifier-like name (`id`, `sku`, `@id`, `..._nr`), else
+  the first. The timestamp column: a temporal table's period start first, then a name with a time word as a whole
+  word of its last part (`updated_at`, `createdAt`, `item.@at`, `Stand`; German compounds by their ending:
+  `Lieferdatum`, `Erfassungszeit`) - not `bestand` or `Zustand`, not a name ending in `by`, `count`, `zone`, ... -
+  whose values in the head are timestamps (if it has any), then a column whose values are dates.
+- The **licenses, imprint and privacy pages** hide the history page instead of unmounting it: the files, a running
+  search and its result are there again on the way back (`n` / `p` don't act while it is hidden).
 - **CSV without a header row**: detected when a value in the first row looks like data - a number or a date
   (`looksLikeHeader` in `formats/inspect.ts`; a row of text only counts as a header). The form's checkbox "The
   first row holds the column names" says otherwise. Without a header every row is data (`ScanSpec.header: false`),
@@ -203,7 +210,10 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
   chosen from the file's head by `findRecordElement`: the element that repeats under one parent and has attributes
   or child elements, the shallowest (then the most frequent) - `<item>` in `<items>`, `<row>` in
   `<export><rows>` past a `<meta>` with repeated leaves; a file with one record: the root's child with fields, or the
-  root. The walker follows the markup byte by byte - tags with quoted attribute values (which may hold `>`),
+  root. Elements of text only are fields, even repeated (`<author>` in `<book>`). A head that ends inside what may be
+  the first record (below the root, seen once, open, children of several names - an ONIX `<product>` with
+  thousands of `<contributor>`s) is doubtful: what repeats inside may be its fields, so the head is read again
+  once, with 1 MiB (a wrapper with fields of its own before its records looks the same, and is taken then). The walker follows the markup byte by byte - tags with quoted attribute values (which may hold `>`),
   comments, CDATA, processing instructions, a DOCTYPE with an internal subset - and only counts depth, assuming
   well-formed XML. Text between tags needs no state, so instead of carrying a lexer state across chunks a chunk is
   cut only at a `<`: a record still open at the end is read again from its start, other markup still open from its
@@ -244,7 +254,10 @@ page and again whenever an option changes (cheap: the hits are bounded by the hi
   switch it.
 - **Order**: snapshots - the files in the order of the list of files (`fileOrder`: file indexes; see "Order of the
   files" below), each file's records by line. Change log - the records by their timestamp; records without a usable
-  one after the others; ties and untimed records by file order, then line.
+  one after the others. Timestamps are milliseconds; equal ones are ordered by the rest of the fraction
+  (`subMillisecond`: two updates of a temporal table can be microseconds apart), then by the period end (rows of
+  one transaction share a start, the history row's period is empty), then - and untimed records - by file order,
+  then line.
 - **Timestamps** (`timestamp.ts`): ISO 8601 (with or without time, fraction, zone - `Z`, `+01:00`, `+0100`, or
   `+01` as PostgreSQL writes `timestamptz`; also `20260314`), day.month.year
   (`14.03.2026 08:30`), month/day/year (`03/14/2026 8:30 AM`), Unix seconds / milliseconds. Times without a zone are
@@ -263,7 +276,8 @@ page and again whenever an option changes (cheap: the hits are bounded by the hi
   update that changed nothing). A record whose period ends before the next one starts - or the last one, if its
   end isn't open (empty, or from 9999 on: SQL Server writes `9999-12-31 23:59:59.9999999`) - was deleted then: an
   absence is inserted ("gone", then "back again" if it was inserted again). Fractions of seconds are truncated, not
-  rounded, so the open end stays in 9999.
+  rounded, so the open end stays in 9999. Only in change-log mode (`periodEnd(options)`): in snapshots a column
+  named like a period end (an offer's `gueltig_bis`) is data like any other.
 - **JSON in columns** (`expandJson`, on by default; the option shows only when a column holds JSON): a column whose
   value is a JSON object (or an array of objects) is expanded into paths below its name (`expandJsonColumns` in
   `formats/jsonl.ts`: `Data.price`, `Data.suppliers[0].lead_days`; arrays of objects by index, arrays of scalars stay
@@ -303,7 +317,8 @@ ARIA tabs (arrow keys / Home / End), an order toggle (oldest / newest first) and
 - **`n` / `p`** step through the versions in display order (timeline: focused; table: marked and scrolled to); in
   the other views they switch to the timeline.
 - **Export** (`export.ts`): versions (one row each: kind, from, to, count, source, every field, changes) or records
-  (file, line, fields) as CSV (RFC 4180, CRLF, with a BOM) or JSON; named `overthyme-<key value>-<kind>.<ext>`;
+  (file, line, fields) as CSV (RFC 4180, CRLF, with a BOM; a value a spreadsheet would run as a formula - starting
+  with `=`, `+`, `-`, `@`, and not a number - gets a `'` in front) or JSON; named `overthyme-<key value>-<kind>.<ext>`;
   saved as a download from a blob URL - nothing leaves the machine.
 - **Try an example** (`example.ts`): 120 daily snapshots of 240 articles made in the browser with a seeded random
   generator (nothing shipped or fetched); article 4711 changes stock and price, is gone for ten days, comes back at

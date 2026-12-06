@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inspectHead } from '../formats/inspect.ts';
+import { inspectFile } from './read.ts';
 import { decodeEntities, findRecordElement, parseXmlRecord } from '../formats/xmlRecords.ts';
 import { valueForms } from './patterns.ts';
 import { FileScanner, type Hit, type ScanSpec } from './scanner.ts';
@@ -80,7 +81,7 @@ describe('XML records', () => {
   });
 
   it('finds the record element: the repeated one with fields, shallowest first', () => {
-    const find = (text: string, whole = true) => findRecordElement(bytes(text), whole);
+    const find = (text: string, whole = true) => findRecordElement(bytes(text), whole)?.record ?? null;
     expect(find('<?xml version="1.0"?><items><item><sku>1</sku></item><item><sku>2</sku></item></items>')).toEqual({
       name: 'item',
       depth: 1,
@@ -99,6 +100,37 @@ describe('XML records', () => {
         '<!DOCTYPE r [<!ENTITY x "<a>">]><r><!-- <a/><a/> --><b t="<a/>"><![CDATA[<a/><a/>]]><c/></b><b><c/></b></r>',
       ),
     ).toEqual({ name: 'b', depth: 1 });
+    // elements of text only are fields, even repeated
+    expect(find('<book><isbn>1</isbn><author>A</author><author>B</author></book>')).toEqual({
+      name: 'book',
+      depth: 0,
+    });
+    // cut inside what may be the first record: what repeats in it may be its fields
+    const cut = '<products><product><isbn>1</isbn><contributor role="A01"/><contributor role="B01"/>';
+    expect(findRecordElement(bytes(cut), false)).toEqual({ record: { name: 'contributor', depth: 2 }, doubtful: true });
+    // a wrapper with records only is no doubt
+    expect(findRecordElement(bytes('<r><items><item a="1"/><item a="2"/>'), false)?.doubtful).toBe(false);
+  });
+
+  it('reads a longer head when the first record may be larger than the head', async () => {
+    const product = (isbn: number) =>
+      `<product><isbn>${isbn}</isbn>` +
+      '<contributor role="A01"><name>Some Name</name></contributor>'.repeat(2000) +
+      '</product>';
+    const onix = new Blob([`<products>${product(1)}${product(2)}</products>`]);
+    expect(onix.size).toBeGreaterThan(2 * 65536);
+    expect(await inspectFile(onix, 'onix.xml')).toMatchObject({
+      format: 'xml',
+      record: { name: 'product', depth: 1 },
+    });
+    // a wrapper with fields of its own before many small records looks the same: one longer head, then it is taken
+    const items = Array.from({ length: 80_000 }, (_, index) => `<item id="${index}"/>`).join('');
+    const wrapped = new Blob([`<export><items><count>80000</count>${items}</items></export>`]);
+    expect(wrapped.size).toBeGreaterThan(1 << 20);
+    expect(await inspectFile(wrapped, 'items.xml')).toMatchObject({
+      format: 'xml',
+      record: { name: 'item', depth: 2 },
+    });
   });
 
   it('inspects XML files: the record element and the paths of the first records', () => {

@@ -194,6 +194,44 @@ describe('buildHistory (temporal tables)', () => {
     expect(brief(buildHistory([file('t.csv')], [row('1', 1, OPEN, 2)], temporal()))).toEqual(['first[0-0]']);
   });
 
+  it('orders rows less than a millisecond apart, and rows of one transaction, without a false deletion', () => {
+    const tick = (fraction: string) => `2026-01-02 10:00:00.${fraction}`;
+    const rows = [
+      // the current row first, as FOR SYSTEM_TIME ALL returns them
+      hit(0, { id: '7', price: '3', ValidFrom: tick('0005000'), ValidTo: OPEN }, 2),
+      hit(0, { id: '7', price: '1', ValidFrom: at(1), ValidTo: tick('0001000') }, 3),
+      hit(0, { id: '7', price: '2', ValidFrom: tick('0001000'), ValidTo: tick('0005000') }, 4),
+    ];
+    expect(brief(buildHistory([file('t.csv')], rows, temporal()))).toEqual([
+      'first[0-0]',
+      'changed[1-1] price:1>2',
+      'changed[2-2] price:2>3',
+    ]);
+    // two updates in one transaction: the same start, the history row's period empty
+    const transaction = [
+      hit(0, { id: '7', price: '3', ValidFrom: at(2), ValidTo: OPEN }, 2),
+      hit(0, { id: '7', price: '1', ValidFrom: at(1), ValidTo: at(2) }, 3),
+      hit(0, { id: '7', price: '2', ValidFrom: at(2), ValidTo: at(2) }, 4),
+    ];
+    expect(brief(buildHistory([file('t.csv')], transaction, temporal()))).toEqual([
+      'first[0-0]',
+      'changed[1-1] price:1>2',
+      'changed[2-2] price:2>3',
+    ]);
+  });
+
+  it('a column named like a period end is data in snapshots', () => {
+    const offers = [
+      hit(0, { sku: '1', price: '9', gueltig_bis: '2026-03-31', at: '2026-01-01' }),
+      hit(1, { sku: '1', price: '9', gueltig_bis: '2026-06-30', at: '2026-01-02' }),
+    ];
+    const snapshots = options({ timestampField: 'at', periodEndField: 'gueltig_bis' });
+    expect(brief(buildHistory([file('a.csv'), file('b.csv')], offers, snapshots))).toEqual([
+      'first[0-0]',
+      'changed[1-1] gueltig_bis:2026-03-31>2026-06-30',
+    ]);
+  });
+
   it('guesses the period end column', () => {
     expect(guessPeriodEnd(['id', 'ValidFrom', 'ValidTo'])).toBe('ValidTo');
     expect(guessPeriodEnd(['id', 'SysStartTime', 'SysEndTime'])).toBe('SysEndTime');

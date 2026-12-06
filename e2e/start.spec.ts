@@ -16,6 +16,11 @@ test('the empty page explains the tool', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByTestId('welcome')).toBeVisible();
   await expect(page.locator('.app-header')).not.toHaveClass(/compact/);
+  // what search engines and link previews show
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    'How one record changed over time - across hundreds of CSV, JSON or XML files, or within one export. In your browser, without uploading them.',
+  );
 });
 
 /**

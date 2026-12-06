@@ -43,9 +43,10 @@ function headLines(text: string, whole: boolean): string[] {
  * The format, delimiter and columns of a file from its first bytes (`whole`: they are the whole file): JSON Lines
  * if the first line is a JSON object, a JSON array if it starts with `[` (or is one object around an array), XML if
  * it starts with `<`, CSV / TSV if a delimiter splits the first lines evenly. The columns of CSV are its header (or
- * `Column 1`, ...); of JSON and XML, the paths of the first records.
+ * `Column 1`, ...); of JSON and XML, the paths of the first records. `settle` (XML): take a record element that may
+ * be wrong - the head ends inside what may be the first record - instead of asking for a longer head (`incomplete`).
  */
-export function inspectHead(head: Uint8Array, whole: boolean): Inspection {
+export function inspectHead(head: Uint8Array, whole: boolean, settle = whole): Inspection {
   const { bom, utf16 } = sniffBom(head);
   if (utf16) {
     return { format: null, reason: 'UTF-16 files are not supported - save the file as UTF-8' };
@@ -62,7 +63,7 @@ export function inspectHead(head: Uint8Array, whole: boolean): Inspection {
     return inspectJsonArray(head.subarray(bom), whole);
   }
   if (start.startsWith('<')) {
-    return inspectXml(head.subarray(bom), whole);
+    return inspectXml(head.subarray(bom), whole, settle);
   }
   const lines = headLines(text, whole);
   if (start.startsWith('{')) {
@@ -157,9 +158,16 @@ function inspectJsonArray(bytes: Uint8Array, whole: boolean): Inspection {
   };
 }
 
-/** An XML file: which elements are its records, and the first records that are complete in the head. */
-function inspectXml(bytes: Uint8Array, whole: boolean): Inspection {
-  const record = findRecordElement(bytes, whole);
+/**
+ * An XML file: which elements are its records, and the first records that are complete in the head. `settle`: take
+ * a doubtful record element (see {@link findRecordElement}) instead of asking for a longer head.
+ */
+function inspectXml(bytes: Uint8Array, whole: boolean, settle: boolean): Inspection {
+  const found = findRecordElement(bytes, whole);
+  if (found !== null && found.doubtful && !settle) {
+    return { format: null, reason: 'no complete XML record at the start of the file', incomplete: true };
+  }
+  const record = found?.record ?? null;
   if (record === null) {
     return whole
       ? { format: null, reason: 'XML, but no repeated elements (records) in it' }

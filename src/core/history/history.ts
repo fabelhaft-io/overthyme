@@ -1,5 +1,5 @@
 import { expandJsonColumns } from '../formats/jsonl.ts';
-import { detectTimestampFormat, parseTimestamp, type TimestampFormat } from './timestamp.ts';
+import { detectTimestampFormat, parseTimestamp, subMillisecond, type TimestampFormat } from './timestamp.ts';
 
 /**
  * The history of one record (CLAUDE.md, "History"): the records found for one key value, put in order and merged
@@ -41,7 +41,8 @@ export interface HistoryOptions {
   /**
    * change log: the end of each record's validity (a temporal table's `ValidTo` / `SysEndTime`), in the format of
    * the timestamp field. A record that ends before the next one starts - or before 9999, the open end - was
-   * deleted then. Like the timestamp field, it never makes a new version.
+   * deleted then. Like the timestamp field, it never makes a new version. Only in a change log (see
+   * {@link periodEnd}): in snapshots a column named like it (an offer's end date) is data like any other.
    */
   periodEndField: string | null;
   /** columns holding JSON objects / arrays are compared field by field (`Data.price`), not as one text */
@@ -200,6 +201,7 @@ export function buildHistory(
     text === null || text === undefined || format === null ? null : parseTimestamp(text, format);
   const fileOrder = orderFiles(files.length, options.fileOrder);
   const ranks = fileRanks(fileOrder);
+  const end = periodEnd(options);
 
   const fields: string[] = [];
   const seenFields = new Set<string>();
@@ -244,15 +246,32 @@ export function buildHistory(
       const timestamp = (timestampField !== null ? hit.fields[timestampField] : undefined) ?? null;
       observations.push({ file: hit.file, line: hit.line, fields: hit.fields, timestamp, time: parse(timestamp) });
     }
-    // by time; records without one after the others; then file order and line
+    // by time; records without one after the others. Times are milliseconds: equal ones by the rest of the fraction
+    // (two updates of a temporal table can be microseconds apart), then by the period's end (rows of one
+    // transaction: the history row's period is empty, the current row's isn't), then by file order and line
+    const ties = new Map<Observation, [number, number, number]>();
+    for (const observation of observations) {
+      const endText = end === null ? undefined : observation.fields?.[end];
+      ties.set(observation, [
+        observation.timestamp === null || format === null ? 0 : subMillisecond(observation.timestamp, format),
+        parse(endText) ?? Infinity,
+        endText === undefined || format === null ? 0 : subMillisecond(endText, format),
+      ]);
+    }
+    const tie = (a: Observation, b: Observation) => {
+      const [fineA, endA, endFineA] = ties.get(a) ?? [0, 0, 0];
+      const [fineB, endB, endFineB] = ties.get(b) ?? [0, 0, 0];
+      return fineA - fineB || (endA === endB ? endFineA - endFineB : endA < endB ? -1 : 1);
+    };
     observations.sort(
       (a, b) =>
         (a.time ?? Infinity) - (b.time ?? Infinity) ||
+        tie(a, b) ||
         (ranks[a.file] ?? 0) - (ranks[b.file] ?? 0) ||
         (a.line ?? 0) - (b.line ?? 0),
     );
-    if (options.periodEndField !== null) {
-      observations.splice(0, observations.length, ...withDeletions(observations, options.periodEndField, parse));
+    if (end !== null) {
+      observations.splice(0, observations.length, ...withDeletions(observations, end, parse));
     }
   }
   const untimed =
@@ -264,8 +283,8 @@ export function buildHistory(
   if (timestampField !== null) {
     ignored.add(timestampField);
   }
-  if (options.periodEndField !== null) {
-    ignored.add(options.periodEndField);
+  if (end !== null) {
+    ignored.add(end);
   }
   const versions: Version[] = [];
   let currentKey: string | null = null;
@@ -325,6 +344,11 @@ function withDeletions(
     }
   });
   return result;
+}
+
+/** The period end field in effect: only a change log has one (snapshots compare every column). */
+export function periodEnd(options: Pick<HistoryOptions, 'mode' | 'periodEndField'>): string | null {
+  return options.mode === 'log' ? options.periodEndField : null;
 }
 
 /** A guess at the column holding the end of a record's validity (temporal tables), or null. */

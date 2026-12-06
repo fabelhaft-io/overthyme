@@ -71,15 +71,18 @@ export function App() {
       </header>
 
       <main>
+        {/* hidden, not unmounted, while another page is shown: the files, a search still running and its result
+            are there again on the way back */}
+        <div hidden={route !== 'history'}>
+          <HistoryPage key={session} onResultShown={setCompact} />
+        </div>
         {route === 'licenses' ? (
           <LicensesPage />
         ) : OFFICIAL && route === 'imprint' ? (
           <ImprintPage />
         ) : OFFICIAL && route === 'privacy' ? (
           <PrivacyPage />
-        ) : (
-          <HistoryPage key={session} onResultShown={setCompact} />
-        )}
+        ) : null}
       </main>
 
       <footer className="app-footer">

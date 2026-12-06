@@ -1,4 +1,4 @@
-import type { HistoryMode, HistoryOptions } from '../../core/history/history.ts';
+import { periodEnd, type HistoryMode, type HistoryOptions } from '../../core/history/history.ts';
 import { TIMESTAMP_FORMATS, type TimestampFormat } from '../../core/history/timestamp.ts';
 
 interface Props {
@@ -22,7 +22,7 @@ const MODES: Record<HistoryMode, { label: string; hint: string }> = {
 /** How the files are read: snapshots or change log, their order, the timestamp format, what to ignore. */
 export function HistoryOptionsBar({ options, onChange, fields, columns, hasJson, detected }: Props) {
   const set = (patch: Partial<HistoryOptions>) => onChange({ ...options, ...patch });
-  const comparable = fields.filter((field) => field !== options.timestampField && field !== options.periodEndField);
+  const comparable = fields.filter((field) => field !== options.timestampField && field !== periodEnd(options));
   return (
     <fieldset className="history-options" data-testid="history-options">
       <legend>How to read the files</legend>

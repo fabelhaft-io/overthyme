@@ -135,23 +135,52 @@ export function guessKeyColumn(columns: readonly string[]): string {
   );
 }
 
+/** Words that make a column name a timestamp's (`updated_at`, `createdAt`, `Datum`, `Stand`)... */
+const TIME_WORDS =
+  /^(timestamp|ts|updated|modified|changed|created|inserted|date|datetime|time|at|when|datum|zeit|zeitpunkt|zeitstempel|stand|stichtag)$/;
+/** ...or end a German compound with (`Lieferdatum`, `Erfassungszeit`, `Zeitstempel`)... */
+const TIME_ENDINGS = /(datum|zeit|zeitpunkt|stempel)$/;
+/** ...unless the name ends with a word that says it is something else (`created_by`, `update_count`, `time_zone`). */
+const NOT_TIME = /^(by|id|nr|no|count|user|von|flag|type|typ|zone|format|status)$/;
+
+/** The words of a column name's last part: `meta.updatedAt` -> `updated`, `at`. */
+function nameWords(column: string): string[] {
+  const last = column.slice(column.lastIndexOf('.') + 1);
+  return last
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9äöüß]+/)
+    .filter((word) => word !== '');
+}
+
 /**
- * A guess at the timestamp column, or null: by its name - or, if no name says so (a file without a header), the
+ * A guess at the timestamp column, or null: by the words of its name (whole words: `bestand`, stock, is no `stand`)
+ * if its `samples` - when there are any - are timestamps; or, if no name says so (a file without a header), the
  * first column whose `samples` are mostly dates (not Unix times: an id of ten digits would look like one).
  */
 export function guessTimestampColumn(
   columns: readonly string[],
   samples: Readonly<Record<string, readonly string[]>> = {},
 ): string | null {
+  const values = (column: string) => (samples[column] ?? []).filter((value) => value.trim() !== '');
+  const timed = (column: string) => values(column).length === 0 || detectTimestampFormat(values(column)) !== null;
   return (
     // the start of a temporal table's period first: its end matches "time" too
     columns.find((column) =>
       /^(valid_?from|sys_?start_?time|period_?start|start_?time|g(ue|ü)ltig_?ab)$/i.test(column),
     ) ??
-    columns.find((column) => /(timestamp|updated|modified|changed|created|date|time|datum|zeit|stand)/i.test(column)) ??
-    columns.find((column) => /([_@]at|^at|^ts|^when)$/i.test(column)) ??
     columns.find((column) => {
-      const format = detectTimestampFormat(samples[column] ?? []);
+      const words = nameWords(column);
+      const last = words.at(-1);
+      return (
+        last !== undefined &&
+        !NOT_TIME.test(last) &&
+        words.some((word) => TIME_WORDS.test(word) || TIME_ENDINGS.test(word)) &&
+        timed(column)
+      );
+    }) ??
+    columns.find((column) => {
+      const format = detectTimestampFormat(values(column));
       return format === 'iso' || format === 'german' || format === 'us';
     }) ??
     null

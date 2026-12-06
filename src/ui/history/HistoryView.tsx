@@ -4,6 +4,7 @@ import {
   DEFAULT_HISTORY_OPTIONS,
   guessMode,
   guessPeriodEnd,
+  periodEnd,
   type HistoryFile,
   type HistoryHit,
   type HistoryOptions,
@@ -157,10 +158,11 @@ export function HistoryView({ scan, fileOrder }: Props) {
   };
 
   const paths = scan.files.map((entry) => entry.path);
+  const end = periodEnd(options);
   const hidden = [
     scan.spec.keyField,
     ...(timestampField === null ? [] : [timestampField]),
-    ...(options.periodEndField === null ? [] : [options.periodEndField]),
+    ...(end === null ? [] : [end]),
   ];
   const source: ExportSource = { history, mode: options.mode, paths, keyField: scan.spec.keyField, value };
   const present = history.versions.filter((version) => version.fields !== null).length;

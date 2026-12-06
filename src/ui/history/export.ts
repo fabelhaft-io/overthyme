@@ -97,9 +97,15 @@ export function recordsJson({ history, mode, paths, keyField, value }: ExportSou
   };
 }
 
-/** A CSV field, quoted if it needs to be. */
+/**
+ * A CSV field, quoted if it needs to be. A value a spreadsheet would run as a formula (`=HYPERLINK(...)`, `+1+2`,
+ * `@SUM(...)` - exported data often comes from elsewhere) gets a `'` in front, so it stays text; numbers like
+ * `-1.5` or `+3` stay as they are.
+ */
 function csvField(value: string): string {
-  return /[",\r\n]/.test(value) || value !== value.trim() ? `"${value.replaceAll('"', '""')}"` : value;
+  const formula = /^[=+\-@\t\r]/.test(value) && !/^[+-]?(\d+([.,]\d+)*|[.,]\d+)$/.test(value);
+  const safe = formula ? `'${value}` : value;
+  return /[",\r\n]/.test(safe) || safe !== safe.trim() ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 export function toCsv(table: Table): string {

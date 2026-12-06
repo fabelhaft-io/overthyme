@@ -25,6 +25,18 @@ describe('files', () => {
     expect(guessTimestampColumn(['sku', 'Datum'])).toBe('Datum');
     expect(guessTimestampColumn(['sku', 'at'])).toBe('at');
     expect(guessTimestampColumn(['sku', 'price'])).toBeNull();
+    expect(guessTimestampColumn(['id', 'meta.createdAt'])).toBe('meta.createdAt');
+    expect(guessTimestampColumn(['id', 'item.@at'])).toBe('item.@at');
+    expect(guessTimestampColumn(['nr', 'Lieferdatum'])).toBe('Lieferdatum');
+    // whole words only: stock (Bestand) and condition (Zustand) are no "Stand", a candidate is no date
+    expect(guessTimestampColumn(['artikelnr', 'bezeichnung', 'bestand', 'Zustand', 'candidate'])).toBeNull();
+    expect(guessTimestampColumn(['artikelnr', 'bestand', 'Stand'])).toBe('Stand');
+    // a name ending in a word that says otherwise
+    expect(guessTimestampColumn(['sku', 'created_by', 'update_count', 'time_zone', 'updated_at'])).toBe('updated_at');
+    // a name that sounds right, but values that aren't timestamps
+    expect(guessTimestampColumn(['sku', 'changed', 'at'], { changed: ['true', 'false'], at: ['2026-01-01'] })).toBe(
+      'at',
+    );
     // temporal tables: the start of the period, though its end matches too
     expect(guessTimestampColumn(['id', 'SysEndTime', 'SysStartTime'])).toBe('SysStartTime');
     expect(guessTimestampColumn(['id', 'Data', 'ValidFrom', 'ValidTo'])).toBe('ValidFrom');
