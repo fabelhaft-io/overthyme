@@ -2,14 +2,14 @@
   <defs>
     <!-- the midpoints are the OKLab mix the page's gradient uses -->
     <linearGradient id="light" x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0" stop-color="#6c9c54" />
-      <stop offset="0.5" stop-color="#817b88" />
-      <stop offset="1" stop-color="#8f4eaf" />
+      <stop offset="0" stop-color="#60912d" />
+      <stop offset="0.5" stop-color="#3d7f3f" />
+      <stop offset="1" stop-color="#0a6c49" />
     </linearGradient>
     <linearGradient id="dark" x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0" stop-color="#8cae7a" />
-      <stop offset="0.5" stop-color="#abadaa" />
-      <stop offset="1" stop-color="#c8a9d8" />
+      <stop offset="0" stop-color="#add782" />
+      <stop offset="0.5" stop-color="#8bc88b" />
+      <stop offset="1" stop-color="#66b891" />
     </linearGradient>
   </defs>
   <style>

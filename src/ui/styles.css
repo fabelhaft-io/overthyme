@@ -29,9 +29,9 @@
   --old: #8f4eaf;
   --new: #50733e;
   --changed-bg: #f2eaf6;
-  /* the wordmark's gradient: sage to lilac (large bold text: 3:1 is enough - 3.2:1 and 5.4:1 on white) */
-  --wordmark-from: #6c9c54;
-  --wordmark-to: #8f4eaf;
+  /* the wordmark's gradient: leaf green to pine (large bold text: 3:1 is enough - at least 3.8:1 on white) */
+  --wordmark-from: #60912d;
+  --wordmark-to: #0a6c49;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, monospace;
   /* the main button (Find history) is --accent-fill with white text; on hover a darker shade */
@@ -89,9 +89,9 @@
   --changed-bg: #4c4152;
   --accent-hover: #456336;
   --accent-hover-fg: #ffffff;
-  /* 6.3:1 and 7.5:1 on #242424 */
-  --wordmark-from: #8cae7a;
-  --wordmark-to: #c8a9d8;
+  /* at least 6.5:1 on #242424 */
+  --wordmark-from: #add782;
+  --wordmark-to: #66b891;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
@@ -359,7 +359,7 @@ button.link:not(:disabled):hover {
 .wordmark {
   letter-spacing: -0.01em;
   background: linear-gradient(90deg, var(--wordmark-from), var(--wordmark-to));
-  /* in OKLab: a straight mix, so no third colour appears (in OKLCH, sage to lilac passes through blue) */
+  /* in OKLab: a straight mix of the two greens */
   background: linear-gradient(90deg in oklab, var(--wordmark-from), var(--wordmark-to));
   -webkit-background-clip: text;
   background-clip: text;

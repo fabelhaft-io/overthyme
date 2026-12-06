@@ -330,8 +330,9 @@ flowers on top the latest (`SprigMark` in `ui/brand/icons.tsx`; `public/favicon.
 blue, so the tools are related but distinct: **sage green** (`--accent`: focus, tabs, the main button, charts, new
 values) and **lilac** (`--lilac`: changes - the changed-cell tint `--changed-bg`, the markers of changed versions,
 old values `--old`). Every shade is computed for its use (3:1 for marks, 4.5:1 for text on `--bg`, `--surface` and
-`--changed-bg`, white text on `--accent-fill`) and axe checks them in both themes. The wordmark is a gradient from
-sage to lilac mixed **in OKLab** - in OKLCH the two (almost opposite) hues pass through blue. Errors stay red.
+`--changed-bg`, white text on `--accent-fill`) and axe checks them in both themes. The wordmark is a gradient of two
+greens, leaf (`#60912d`) to pine (`#0a6c49`), mixed in OKLab - not sage to lilac: the two hues are almost
+opposite, so their mix is grey in the middle (in OKLab) or passes through blue (in OKLCH). Errors stay red.
 README screenshots: `npm run screenshots` (`e2e/readme.shot.ts`, the built-in example, against the production
 build).
 
