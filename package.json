@@ -1,6 +1,6 @@
 {
   "name": "overthyme",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Follow one record through hundreds of files in your browser - its whole history, without uploading anything.",
   "license": "Apache-2.0",
