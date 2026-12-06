@@ -42,6 +42,16 @@ describe('FileScanner (CSV)', () => {
     expect(summary).toMatchObject({ columns: ['sku', 'name', 'price'], encoding: 'utf-8', lines: 5 });
   });
 
+  it('without a header: every row is data, the columns named by position', () => {
+    const { hits, summary } = scan(
+      '4711,Mug,12.50\n47,Cup,3\n4711,Mug,13.00\n',
+      csvSpec(['4711'], { keyField: 'Column 1', header: false }),
+    );
+    expect(brief(hits)).toEqual(['0@1', '0@3']);
+    expect(hits[0]?.fields).toEqual({ 'Column 1': '4711', 'Column 2': 'Mug', 'Column 3': '12.50' });
+    expect(summary.columns).toEqual([]);
+  });
+
   it('finds several values in one pass and compares trimmed keys', () => {
     const { hits } = scan('sku;x\n 47 ;a\n4711;b\n', csvSpec(['47', '4711'], { delimiter: ';' }));
     expect(brief(hits)).toEqual(['0@2', '1@3']);

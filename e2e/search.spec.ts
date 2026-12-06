@@ -21,6 +21,31 @@ test('files are listed, columns come from the first file, and the record is foun
   await expect(page.locator('.app-header')).toHaveClass(/compact/);
 });
 
+test('files without a header row: columns by position, every row searched', async ({ page }) => {
+  await page.goto('./');
+  const day = (date: string, price: string) =>
+    textFile(`${date}.csv`, `4700;Sage, 25 g;1,99;${date}\n4711;Garden thyme, 50 g;${price};${date}\n`);
+  await chooseFiles(page, [day('2026-01-01', '2,49'), day('2026-01-02', '2,49'), day('2026-01-03', '2,79')]);
+  const form = page.getByTestId('record-form');
+  await expect(form.getByLabel('The first row holds the column names')).not.toBeChecked();
+  await expect(page.getByLabel('Key column')).toHaveValue('Column 1');
+  // no name says which column is the date: its values do
+  await expect(page.getByLabel('Timestamp column')).toHaveValue('Column 4');
+  await expect(page.getByLabel('Key column').locator('option').first()).toHaveText('Column 1 (e.g. 4700)');
+
+  await findHistory(page, '4711');
+  await expect(page.getByTestId('history-summary')).toHaveText('2 versions · 3 records in 3 files');
+  await expect(page.getByTestId('timeline')).toContainText('Column 3 2,49 → 2,79');
+  // the first row counts as a record: 4700 is found too
+  await page.getByLabel('Key value').fill('4700');
+  await page.getByRole('button', { name: 'Find history' }).click();
+  await expect(page.getByTestId('history-summary')).toHaveText('1 version · 3 records in 3 files');
+
+  // said otherwise: the first row's values are the column names
+  await form.getByLabel('The first row holds the column names').check();
+  await expect(page.getByLabel('Key column')).toHaveValue('4700');
+});
+
 test('files can be left out, and a file without the key column is reported', async ({ page }) => {
   await page.goto('./');
   await chooseFiles(page, [...snapshots(3), textFile('other.csv', 'id,name\n1,a\n')]);

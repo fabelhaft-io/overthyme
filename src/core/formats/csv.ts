@@ -89,3 +89,8 @@ export function detectDelimiter(head: string): string | null {
   }
   return best;
 }
+
+/** The name of a CSV file's column without a header (`index` from 0), and of values beyond the header's columns. */
+export function columnName(index: number): string {
+  return `Column ${index + 1}`;
+}

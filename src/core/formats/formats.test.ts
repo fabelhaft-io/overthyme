@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectDelimiter, parseRecord } from './csv.ts';
 import { encodeWindows1252 } from './encoding.ts';
-import { inspectHead } from './inspect.ts';
+import { csvLayout, inspectHead, looksLikeHeader } from './inspect.ts';
 import { flattenJson } from './jsonl.ts';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -21,11 +21,48 @@ describe('CSV records', () => {
   });
 });
 
+describe('CSV without a header', () => {
+  it('tells a header from a row of data by numbers and dates in it', () => {
+    expect(looksLikeHeader(['sku', 'name', 'price'])).toBe(true);
+    expect(looksLikeHeader(['', 'name'])).toBe(true);
+    expect(looksLikeHeader(['4711', 'Mug', '12.50'])).toBe(false);
+    expect(looksLikeHeader(['A-12', 'Mug', '2,49'])).toBe(false);
+    expect(looksLikeHeader(['x', '2026-03-14 08:30'])).toBe(false);
+    expect(looksLikeHeader(['x', '14.03.2026'])).toBe(false);
+    expect(looksLikeHeader(['Garden thyme', 'active'])).toBe(true);
+  });
+
+  it('names the columns by position and keeps the first row as data', () => {
+    expect(inspectHead(bytes('4711;Mug;12,50\n4712;Cup;3,00\n'), true)).toMatchObject({
+      format: 'csv',
+      delimiter: ';',
+      header: false,
+      columns: ['Column 1', 'Column 2', 'Column 3'],
+      sample: [
+        ['4711', 'Mug', '12,50'],
+        ['4712', 'Cup', '3,00'],
+      ],
+    });
+    // as many columns as the widest row
+    expect(csvLayout([['1'], ['2', 'x', 'y']], false).columns).toEqual(['Column 1', 'Column 2', 'Column 3']);
+    expect(
+      csvLayout(
+        [
+          ['a', 'b'],
+          ['1', '2'],
+        ],
+        true,
+      ),
+    ).toEqual({ columns: ['a', 'b'], sample: [['1', '2']] });
+  });
+});
+
 describe('inspectHead', () => {
   it('finds CSV with its header and JSON Lines with their paths', () => {
     expect(inspectHead(bytes('﻿sku;name\n1;a\n2;b\n'), true)).toMatchObject({
       format: 'csv',
       delimiter: ';',
+      header: true,
       columns: ['sku', 'name'],
       sample: [
         ['1', 'a'],

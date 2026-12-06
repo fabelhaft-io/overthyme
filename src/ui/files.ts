@@ -135,8 +135,14 @@ export function guessKeyColumn(columns: readonly string[]): string {
   );
 }
 
-/** A guess at the timestamp column, or null. */
-export function guessTimestampColumn(columns: readonly string[]): string | null {
+/**
+ * A guess at the timestamp column, or null: by its name - or, if no name says so (a file without a header), the
+ * first column whose `samples` are mostly dates (not Unix times: an id of ten digits would look like one).
+ */
+export function guessTimestampColumn(
+  columns: readonly string[],
+  samples: Readonly<Record<string, readonly string[]>> = {},
+): string | null {
   return (
     // the start of a temporal table's period first: its end matches "time" too
     columns.find((column) =>
@@ -144,6 +150,10 @@ export function guessTimestampColumn(columns: readonly string[]): string | null 
     ) ??
     columns.find((column) => /(timestamp|updated|modified|changed|created|date|time|datum|zeit|stand)/i.test(column)) ??
     columns.find((column) => /(_at|^at|^ts|^when)$/i.test(column)) ??
+    columns.find((column) => {
+      const format = detectTimestampFormat(samples[column] ?? []);
+      return format === 'iso' || format === 'german' || format === 'us';
+    }) ??
     null
   );
 }

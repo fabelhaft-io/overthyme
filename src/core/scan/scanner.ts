@@ -1,4 +1,4 @@
-import { parseRecord } from '../formats/csv.ts';
+import { columnName, parseRecord } from '../formats/csv.ts';
 import { decodeRecord, sniffBom, type Encoding } from '../formats/encoding.ts';
 import { flattenJson, parseJson } from '../formats/jsonl.ts';
 import { byteFrequencies, findAll, type Pattern } from './find.ts';
@@ -17,6 +17,8 @@ export interface ScanSpec {
   values: string[];
   /** the timestamp column or path, if any: its value in the file's first record is reported */
   timestampField: string | null;
+  /** CSV: false - the first row is data, the columns are `Column 1`, `Column 2`, ... (default: a header) */
+  header?: boolean;
 }
 
 /** A record whose key field equals one of the values. */
@@ -202,7 +204,10 @@ export class FileScanner {
     let counted = 0;
     let lines = this.carryLines;
 
-    if (csv && this.columns === null) {
+    if (csv && this.columns === null && this.spec.header === false) {
+      // no header: every row is data, the columns named by position
+      this.columns = [];
+    } else if (csv && this.columns === null) {
       const headerEnd = boundaries.end(0);
       if (headerEnd >= limit && !final) {
         this.keep(buffer, 0);
@@ -368,7 +373,7 @@ export class FileScanner {
     const columns = this.columns ?? [];
     const fields: Record<string, string> = {};
     values.forEach((value, index) => {
-      fields[columns[index] ?? `#${index + 1}`] = value;
+      fields[columns[index] ?? columnName(index)] = value;
     });
     return fields;
   }

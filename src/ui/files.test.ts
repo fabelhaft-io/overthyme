@@ -25,6 +25,9 @@ describe('files', () => {
     // temporal tables: the start of the period, though its end matches too
     expect(guessTimestampColumn(['id', 'SysEndTime', 'SysStartTime'])).toBe('SysStartTime');
     expect(guessTimestampColumn(['id', 'Data', 'ValidFrom', 'ValidTo'])).toBe('ValidFrom');
+    // no name says it (no header): the first column whose values are dates - not Unix times, ids look like them
+    const samples = { 'Column 1': ['1767225600', '1767312000'], 'Column 2': ['Mug'], 'Column 3': ['14.03.2026'] };
+    expect(guessTimestampColumn(['Column 1', 'Column 2', 'Column 3'], samples)).toBe('Column 3');
   });
 
   it('sorts by the date in the name, modification date or first record, files it cannot place last', () => {

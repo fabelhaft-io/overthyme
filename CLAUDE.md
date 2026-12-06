@@ -165,6 +165,11 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
   column are picked from a list. Other files are matched **by column name**; a file without the key column is
   reported and skipped, not silently ignored. The key value is typed in; several values (one per line) are searched
   in the same pass.
+- **CSV without a header row**: detected when a value in the first row looks like data - a number or a date
+  (`looksLikeHeader` in `formats/inspect.ts`; a row of text only counts as a header). The form's checkbox "The
+  first row holds the column names" says otherwise. Without a header every row is data (`ScanSpec.header: false`),
+  the columns are `Column 1`, `Column 2`, ... (`columnName`), the form shows a value with each name, and the
+  timestamp column is the first whose values are dates (not Unix times - ids look like them).
 
 ### Scan
 

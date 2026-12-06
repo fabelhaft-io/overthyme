@@ -1,4 +1,4 @@
-import { detectDelimiter, parseRecord } from './csv.ts';
+import { columnName, detectDelimiter, parseRecord } from './csv.ts';
 import { decodeRecord, sniffBom } from './encoding.ts';
 import { JsonRecords } from './jsonRecords.ts';
 import { flattenJson, parseJson } from './jsonl.ts';
@@ -8,7 +8,18 @@ export const HEAD_BYTES = 64 * 1024;
 
 /** What the start of a file says about it. */
 export type Inspection =
-  | { format: 'csv'; delimiter: string; columns: string[]; sample: string[][] }
+  | {
+      format: 'csv';
+      delimiter: string;
+      /** the first row looks like column names (see {@link looksLikeHeader}); the user can say otherwise */
+      header: boolean;
+      /** the first rows, the header (if any) included */
+      rows: string[][];
+      /** the column names - the header's, or `Column 1`, `Column 2`, ... without one */
+      columns: string[];
+      /** the first data rows */
+      sample: string[][];
+    }
   | { format: 'jsonl' | 'json'; columns: string[]; sample: Record<string, string>[] }
   /**
    * `reason`: why it can't be scanned (shown to the user); `incomplete`: a longer head might tell (a JSON record
@@ -76,8 +87,33 @@ export function inspectHead(head: Uint8Array, whole: boolean): Inspection {
   if (delimiter === null) {
     return { format: null, reason: 'no CSV delimiter found (comma, semicolon, tab or |)' };
   }
-  const [header = [], ...rows] = lines.slice(0, 11).map((line) => parseRecord(line, delimiter));
-  return { format: 'csv', delimiter, columns: header.map((name) => name.trim()), sample: rows };
+  const rows = lines.slice(0, 11).map((line) => parseRecord(line, delimiter));
+  const header = looksLikeHeader(rows[0] ?? []);
+  return { format: 'csv', delimiter, header, rows, ...csvLayout(rows, header) };
+}
+
+/** Column names and data rows of a CSV file's first `rows`, with the first one as header or as data. */
+export function csvLayout(rows: readonly string[][], header: boolean): { columns: string[]; sample: string[][] } {
+  if (header) {
+    const [names = [], ...sample] = rows;
+    return { columns: names.map((name) => name.trim()), sample };
+  }
+  const width = Math.max(0, ...rows.map((row) => row.length));
+  return { columns: Array.from({ length: width }, (_, index) => columnName(index)), sample: [...rows] };
+}
+
+/**
+ * Whether a CSV file's first row looks like column names: not if a value in it looks like data - a number
+ * (`4711`, `2,49`, `-1.5`) or a date (`2026-03-14`, `14.03.2026`, `3/14/2026`). Column names hardly ever do; a
+ * header of names only can't be told from a row of text, so that counts as a header.
+ */
+export function looksLikeHeader(first: readonly string[]): boolean {
+  return !first.some((cell) => {
+    const value = cell.trim();
+    return (
+      /^[-+]?(\d+([.,]\d+)*|[.,]\d+)$/.test(value) || /^\d{4}-\d{2}-\d{2}|^\d{1,2}[./]\d{1,2}[./]\d{2,4}/.test(value)
+    );
+  });
 }
 
 function columnsOf(sample: readonly Record<string, string>[]): string[] {

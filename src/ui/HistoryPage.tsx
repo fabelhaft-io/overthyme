@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
-import type { Inspection } from '../core/formats/inspect.ts';
+import { csvLayout, type Inspection } from '../core/formats/inspect.ts';
 import { LIMITS } from '../core/limits.ts';
 import { inspectFile } from '../core/scan/read.ts';
 import { DropZone } from './DropZone.tsx';
@@ -28,6 +28,8 @@ export function HistoryPage({ onResultShown }: Props) {
   const { scan, start, cancel, clear } = useScan();
   // "Try an example": the search starts as soon as the columns are known
   const [startWhenReady, setStartWhenReady] = useState(false);
+  // CSV: whether the first row is a header, if the user said so for this first file (else as detected)
+  const [headerChoice, setHeaderChoice] = useState<{ path: string; header: boolean } | null>(null);
 
   const included = useMemo(() => entries.filter((entry) => entry.included), [entries]);
   const first = included[0] ?? null;
@@ -49,7 +51,28 @@ export function HistoryPage({ onResultShown }: Props) {
     };
   }, [first]);
 
-  const columns = useMemo(() => (inspection?.result.format ? inspection.result.columns : []), [inspection]);
+  const result = inspection?.result ?? null;
+  const header =
+    result?.format === 'csv'
+      ? headerChoice !== null && headerChoice.path === inspection?.path
+        ? headerChoice.header
+        : result.header
+      : null;
+  // the columns, and some values of each: without a header the names say nothing, so the form shows a value too
+  const { columns, samples } = useMemo(() => {
+    if (!result?.format) {
+      return { columns: [], samples: {} };
+    }
+    if (result.format !== 'csv') {
+      return { columns: result.columns, samples: {} };
+    }
+    const layout = csvLayout(result.rows, header ?? true);
+    const byColumn: Record<string, string[]> = {};
+    layout.columns.forEach((column, index) => {
+      byColumn[column] = layout.sample.map((row) => row[index] ?? '');
+    });
+    return { columns: layout.columns, samples: byColumn };
+  }, [result, header]);
   // a column that isn't in the files (any more): guessed again
   useEffect(() => {
     if (columns.length === 0) {
@@ -61,9 +84,9 @@ export function HistoryPage({ onResultShown }: Props) {
       timestampField:
         current.timestampField !== null && columns.includes(current.timestampField)
           ? current.timestampField
-          : guessTimestampColumn(columns),
+          : guessTimestampColumn(columns, samples),
     }));
-  }, [columns]);
+  }, [columns, samples]);
 
   const shown = scan !== null;
   useEffect(() => onResultShown(shown), [shown, onResultShown]);
@@ -111,6 +134,7 @@ export function HistoryPage({ onResultShown }: Props) {
         keyField: settings.keyField,
         values,
         timestampField: settings.timestampField,
+        ...(header === null ? {} : { header }),
       });
     }
   };
@@ -171,8 +195,11 @@ export function HistoryPage({ onResultShown }: Props) {
           {format !== null && (
             <RecordForm
               columns={columns}
+              samples={header === false ? samples : {}}
               settings={settings}
               onChange={setSettings}
+              header={header}
+              onHeaderChange={(value) => inspection && setHeaderChoice({ path: inspection.path, header: value })}
               disabled={scanning}
               source={`from ${inspection?.path ?? ''}`}
             />
