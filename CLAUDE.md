@@ -344,6 +344,16 @@ The imprint, privacy policy and Ko-fi support link only in the official build (`
 `ci.yml` only when the repository is `fabelhaft-io/overthyme`). A new ghcr.io package starts private: make it
 public after the first publish.
 
+- `ci.yml` builds and tests exactly what Pages serves (`OVERTHYME_BASE=/overthyme/`). Deploying is opt-in: the
+  repository variable `DEPLOY_PAGES=true`, and the `github-pages` environment must allow `v*` tags.
+- `docker.yml` builds the image and runs the e2e tests against it (`OVERTHYME_E2E_SERVER=external`, port 4173),
+  checks the `frame-ancestors` header (`docker/headers.conf`: what a `<meta>` CSP can't say), and publishes
+  `linux/amd64` + `linux/arm64` with the version tags only for `v*`.
+- Dependabot updates the pinned actions monthly (one grouped pull request); `FUNDING.yml` is the repository's
+  Sponsor button (Ko-fi).
+- Locally in Git Bash, `OVERTHYME_BASE=/overthyme/` is turned into a Windows path before Node sees it: set
+  `MSYS_NO_PATHCONV=1` for such a run.
+
 ## Not now (roadmap)
 
 - An **index** in the Origin Private File System (per file: key hash -> byte offsets), built in a first full scan,
