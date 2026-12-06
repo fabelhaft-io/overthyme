@@ -6,6 +6,10 @@ Drop in a folder of exports - a year of daily snapshots, a pile of change logs, 
 name the record you care about (a key column and its value, say `sku = 4711`) and a timestamp column, and overthyme
 shows that record's complete history: every version, and what changed from one to the next.
 
+overthyme is free and open source. If it saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/lucasbrandenburg) ☕
+
+You don't need to install anything, just open the [hosted version](https://fabelhaft-io.github.io/overthyme/) in your browser.
+
 ```
 sku 4711                                     365 files, 1 match each, 4 versions
 2026-01-02  first seen        price 12.50   stock 40   status active
@@ -94,9 +98,6 @@ Once the first version is released, also:
 
 - **Hosted** at <https://fabelhaft-io.github.io/overthyme/>
 - **Docker**: `docker run --rm -p 8080:8080 ghcr.io/fabelhaft-io/overthyme`
-
-overthyme is free and open source. If it saves you time, you can
-[buy me a coffee on Ko-fi](https://ko-fi.com/lucasbrandenburg) ☕
 
 ## Contributing
 
