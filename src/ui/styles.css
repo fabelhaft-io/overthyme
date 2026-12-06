@@ -548,9 +548,11 @@ button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
   color: var(--error);
 }
 
+/* the links in a row, the green button below them */
 .app-footer {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 1rem;
   color: var(--muted);
   font-size: 0.875rem;
@@ -577,45 +579,32 @@ button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
   color: var(--fg);
 }
 
-/* pushed to the right; where the footer wraps, it starts the last line */
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+/* the other tools: a green button below the links, as wide as its text; as wide as the page on small screens */
 .app-footer .more-from {
-  margin-left: auto;
-  color: var(--muted);
+  box-sizing: border-box;
+  padding: 0.6rem 1.2rem;
+  border-radius: var(--radius-m);
+  text-align: center;
   font-weight: 600;
   text-decoration: none;
+  background: var(--accent-fill);
+  color: var(--accent-fill-fg);
 }
 
 .app-footer .more-from:hover {
-  color: var(--fg);
-}
-
-/* on a small screen, where the link would wrap (the official build's footer: below ~47rem), a green button as wide
-   as the page instead */
-.app-footer .more-from-button {
-  display: none;
+  background: var(--accent-hover);
+  color: var(--accent-hover-fg);
 }
 
 @media (max-width: 48rem) {
   .app-footer .more-from {
-    display: none;
-  }
-
-  .app-footer .more-from-button {
-    display: block;
-    flex-basis: 100%;
-    box-sizing: border-box;
-    padding: 0.6rem 1.2rem;
-    border-radius: var(--radius-m);
-    text-align: center;
-    font-weight: 600;
-    text-decoration: none;
-    background: var(--accent-fill);
-    color: var(--accent-fill-fg);
-  }
-
-  .app-footer .more-from-button:hover {
-    background: var(--accent-hover);
-    color: var(--accent-hover-fg);
+    align-self: stretch;
   }
 }
 

@@ -86,43 +86,46 @@ export function App() {
       </main>
 
       <footer className="app-footer">
-        {/* a new tab: a result on this page stays where it is */}
-        <a className="quiet" href="https://github.com/fabelhaft-io/overthyme" target="_blank" rel="noopener noreferrer">
-          github.com/fabelhaft-io/overthyme
-          <span className="visually-hidden"> (opens in a new tab)</span>
-        </a>
-        <a className="quiet" href="#/licenses">
-          Licenses
-        </a>
-        {/* the operator's own pages and support link: only in the official build (`official.ts`) */}
-        {OFFICIAL && (
-          <>
-            <a className="quiet" href="#/imprint">
-              Imprint
-            </a>
-            <a className="quiet" href="#/privacy">
-              Privacy
-            </a>
-            <a className="quiet" href={OPERATOR_SUPPORT} target="_blank" rel="noopener noreferrer">
-              Buy me a coffee <span aria-hidden="true">☕</span>
-              <span className="visually-hidden"> (opens in a new tab)</span>
-            </a>
-          </>
-        )}
-        {/* the other tools: a link at the right end of the footer - on a small screen, where it would wrap, a green
-            button as wide as the page instead (styles.css shows one of the two) */}
-        {(['more-from', 'more-from-button'] as const).map((className) => (
+        <div className="footer-links">
+          {/* a new tab: a result on this page stays where it is */}
           <a
-            key={className}
-            className={className}
-            href="https://fabelhaft-io.github.io/overview/"
+            className="quiet"
+            href="https://github.com/fabelhaft-io/overthyme"
             target="_blank"
             rel="noopener noreferrer"
           >
-            More from fabelhaft <span aria-hidden="true">→</span>
+            github.com/fabelhaft-io/overthyme
             <span className="visually-hidden"> (opens in a new tab)</span>
           </a>
-        ))}
+          <a className="quiet" href="#/licenses">
+            Licenses
+          </a>
+          {/* the operator's own pages and support link: only in the official build (`official.ts`) */}
+          {OFFICIAL && (
+            <>
+              <a className="quiet" href="#/imprint">
+                Imprint
+              </a>
+              <a className="quiet" href="#/privacy">
+                Privacy
+              </a>
+              <a className="quiet" href={OPERATOR_SUPPORT} target="_blank" rel="noopener noreferrer">
+                Buy me a coffee <span aria-hidden="true">☕</span>
+                <span className="visually-hidden"> (opens in a new tab)</span>
+              </a>
+            </>
+          )}
+        </div>
+        {/* the other tools: a green button below the links, as wide as the page on small screens */}
+        <a
+          className="more-from"
+          href="https://fabelhaft-io.github.io/overview/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          More from fabelhaft
+          <span className="visually-hidden"> (opens in a new tab)</span>
+        </a>
       </footer>
     </div>
   );
