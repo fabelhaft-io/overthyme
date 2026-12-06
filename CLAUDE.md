@@ -17,7 +17,7 @@ Same author, same license, same principles and stack: where this file says "as i
 **Current state: M6 (brand, ready for 0.1.0).** Files or a folder are dropped or chosen (or one of two examples
 is made in the browser: daily snapshots, or a temporal table export with a JSON column), listed (some can be left
 out, the order sorted or arranged by hand), the first file gives the columns (CSV header, or the paths of the first
-JSON records - JSON Lines or one large array), and a key column, key value(s) and timestamp column are searched for
+JSON records - JSON Lines or one large array - or of the first XML records), and a key column, key value(s) and timestamp column are searched for
 by a pool of workers - with progress, cancel, the hit limit and failed files reported. Each key value's history is
 shown as it is found (provisional until the scan ends): a timeline, a version table, a field history with a step
 chart and the records found, in either order, with `n` / `p` through the versions and export as CSV / JSON; the
@@ -103,7 +103,7 @@ npm run typecheck
 npm run lint           # eslint + prettier --check
 npm run format         # prettier --write
 npm run licenses:check # license allow-list check without building
-npm run bench:generate # synthetic exports into bench/out/ (-- --files 8 --mib 512 [--quoted] [--format jsonl]
+npm run bench:generate # synthetic exports into bench/out/ (-- --files 8 --mib 512 [--quoted] [--format jsonl|json|xml]
                        #   [--gzip] [--out bench/out/x])
 npm run bench          # scan throughput in Node, one thread (-- bench/out/x [--mode stream] [--chunk 4])
 npm run bench:browser  # scan throughput in Chromium with a worker pool (-- bench/out/x [--workers 1,4,8])
@@ -130,6 +130,7 @@ src/
     model/              # TaskContext (from deltastic)
     formats/            # encoding.ts (BOM, UTF-8 / windows-1252), csv.ts (records, delimiter), jsonl.ts (paths,
                         #   exact numbers), jsonRecords.ts (the records of a JSON array: structure across chunks),
+                        #   xmlRecords.ts (XML: the record element, its records across chunks, fields by path),
                         #   inspect.ts (format, delimiter and columns from a file's head)
     scan/               # find.ts (prefilter), patterns.ts (the byte forms of a key value), records.ts (quoted
                         #   fields, record boundaries, line counting), scanner.ts (FileScanner -> Hit[]),
@@ -198,9 +199,27 @@ test/fixtures/<format>/ # small synthetic file sets plus the expected history
   an array of objects is a `ScanError`. The same randomized chunk-boundary test as for CSV. deltastic's JSON lexer
   wasn't copied: it builds tokens and values, this needs only the structure (measured variants in "Limits &
   performance").
+- **XML** (`formats/xmlRecords.ts`): the records are the elements of one name at one depth (number of ancestors),
+  chosen from the file's head by `findRecordElement`: the element that repeats under one parent and has attributes
+  or child elements, the shallowest (then the most frequent) - `<item>` in `<items>`, `<row>` in
+  `<export><rows>` past a `<meta>` with repeated leaves; a file with one record: the root's child with fields, or the
+  root. The walker follows the markup byte by byte - tags with quoted attribute values (which may hold `>`),
+  comments, CDATA, processing instructions, a DOCTYPE with an internal subset - and only counts depth, assuming
+  well-formed XML. Text between tags needs no state, so instead of carrying a lexer state across chunks a chunk is
+  cut only at a `<`: a record still open at the end is read again from its start, other markup still open from its
+  `<` (`rewind` restores the depth there). A record is parsed by `parseXmlRecord` (no DOMParser in workers): child
+  elements by path below the record (`supplier.name`), attributes with `@` (`@id`, `price.@currency`), a repeated
+  child numbered from its second occurrence like XPath (`tag`, `tag[2]` - so a record that gains a second tag shows
+  one new field, not a renamed one), entities and character references decoded, CDATA as text, an element's own
+  field before its attributes' fields; text next to child elements is the element's field, trimmed (the record's
+  own: `$`). The prefilter also looks for the value XML-escaped (`&amp;`, `&lt;`, `&gt;`, quotes) and with non-ASCII
+  characters as character references; a value written otherwise (a reference for an ASCII character, a comment
+  inside it) isn't found. Each XML file is inspected by the worker for its own record element. A file that ends
+  inside a record counts it as unparsable; one without the record element is a `ScanError`. The same randomized
+  chunk-boundary test as for CSV and JSON.
 - **JSON Lines or JSON array** is decided per file (`inspect.ts`): JSON Lines if the first line is a complete object
   (a pretty-printed document's first line is just `{`) - unless the whole file is that one line and holds an array
-  of objects. Files can be mixed: the worker inspects each non-CSV file and scans it as what it is. A first JSON
+  of objects. Files can be mixed: the worker inspects each non-CSV file and scans it as what it is. A first JSON (or XML)
   record larger than the 64 KiB head is read again with 1 MiB, then 16 MiB.
 - **Numbers as written**: JSON records are parsed with a reviver that keeps every number's source text
   (`JSON.rawJSON`, "JSON.parse source text access": Chromium 114+, Firefox 135+, recent Safari): `12.50` stays
@@ -319,7 +338,8 @@ I/O-bound on a local SSD, not CPU-bound.
   | CSV, quoted names, a line break in 1 of 50 | 150 MB/s  | 680 MB/s  | 1.3 GB/s  |            |
   | JSON Lines                                 | 230 MB/s  | 1.3 GB/s  | 1.9 GB/s  |            |
   | gzip CSV (MB/s of unpacked data)           | 340 MB/s  | 940 MB/s  | 1.4 GB/s  |            |
-  | JSON array, pretty-printed (M5)            | 320 MB/s  |           | 1.4-1.7 G |            |
+  | JSON array, pretty-printed (M5)            | 320 MB/s  | 850 MB/s  | 1.4-1.7 G |            |
+  | XML, an element per value, indented        | 320 MB/s  | 830 MB/s  | 1.4 GB/s  |            |
 
   So on a desktop with 8 workers the scan keeps up with a SATA SSD (~0.5 GB/s) several times over and comes close to
   an NVMe SSD; 365 GB take ~4 minutes from the OS cache. On 4 cores (3 workers) expect ~0.7 GB/s, ~9 minutes.
@@ -334,7 +354,10 @@ I/O-bound on a local SSD, not CPU-bound.
   (best of 8, 400 MB of pretty-printed records): a state flag checked per byte ~500 MB/s, a lookup table and
   skipping strings with `indexOf` slower, the shape kept - one comparison skips every byte below `[` but the quote,
   strings in an inner loop - ~550 MB/s inside the class (~700 bare). With 8 workers that is near the CSV numbers.
-- **Node** (`npm run bench`, one thread, `fs.openAsBlob`): ~230 MB/s (JSON arrays ~200 MB/s) - Node's blob reading alone is ~500 MB/s and
+- **XML**: the walker visits every byte too. With an `indexOf` call for the next `<` and for each end tag's `>` it
+  measured ~340 MB/s on one core (Node, walker alone); with plain byte loops ~780 MB/s - the gaps between tags are
+  short, so the call costs more than it saves.
+- **Node** (`npm run bench`, one thread, `fs.openAsBlob`): ~230 MB/s (JSON arrays and XML ~200 MB/s) - Node's blob reading alone is ~500 MB/s and
   doesn't overlap with the scan. Use it to compare changes to the core, the browser numbers for limits.
 - Profile of one 1 GiB CSV in Node: waiting for reads ~1.7 s, prefilter ~1.2 s, joining chunks ~0.8 s (gone with
   `feed`), line counting and quote tracking ~0.4 s each.
@@ -391,10 +414,12 @@ public after the first publish.
 - An **index** in the Origin Private File System (per file: key hash -> byte offsets), built in a first full scan,
   so later queries for other keys read only the matching lines.
 - Keeping access to a folder across reloads (File System Access API handles in IndexedDB; Chromium only).
-- Excel (`.xlsx`) and XML inputs.
 - Database sources (reading temporal tables directly): they need a server, so not in this app (principle 1) -
   exports of them work (see "History").
 - A CLI on top of `core/`.
+
+Not planned: **Excel** (`.xlsx`). Large exports are CSV anyway, and a spreadsheet saved as CSV works (README,
+"Formats"); reading `.xlsx` would mean unzipping and a shared-strings table in memory, against the streaming scan.
 
 ## Naming
 

@@ -81,8 +81,9 @@ describe('FileScanner (JSON arrays)', () => {
   it('finds the same hits whatever the chunk boundaries (random files)', () => {
     let seed = 11;
     const random = (n: number) => {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      return seed % n;
+      // in 32 bits (a product beyond 2^53 loses its low bits), and the high bits (the low ones repeat soon)
+      seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+      return (seed >>> 16) % n;
     };
     const strings = ['4711', 'x', '{', '}', '[', ']', '"', '\\', '\\"', 'a\nb', '47114711'];
     for (let round = 0; round < 40; round++) {

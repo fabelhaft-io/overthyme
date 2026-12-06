@@ -128,8 +128,8 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
 /** A guess at the key column: a name that sounds like an identifier, else the first column. */
 export function guessKeyColumn(columns: readonly string[]): string {
   return (
-    columns.find((column) => /^(id|key|sku|ean|isbn|gtin|nr|no)$/i.test(column)) ??
-    columns.find((column) => /(^|[_ .-])(id|key|nr)$|(sku|ean|isbn|gtin|nummer|number|code)$/i.test(column)) ??
+    columns.find((column) => /^@?(id|key|sku|ean|isbn|gtin|nr|no)$/i.test(column)) ??
+    columns.find((column) => /(^|[_ .@-])(id|key|nr)$|(sku|ean|isbn|gtin|nummer|number|code)$/i.test(column)) ??
     columns[0] ??
     ''
   );
@@ -149,7 +149,7 @@ export function guessTimestampColumn(
       /^(valid_?from|sys_?start_?time|period_?start|start_?time|g(ue|ü)ltig_?ab)$/i.test(column),
     ) ??
     columns.find((column) => /(timestamp|updated|modified|changed|created|date|time|datum|zeit|stand)/i.test(column)) ??
-    columns.find((column) => /(_at|^at|^ts|^when)$/i.test(column)) ??
+    columns.find((column) => /([_@]at|^at|^ts|^when)$/i.test(column)) ??
     columns.find((column) => {
       const format = detectTimestampFormat(samples[column] ?? []);
       return format === 'iso' || format === 'german' || format === 'us';

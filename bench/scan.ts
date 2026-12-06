@@ -2,7 +2,7 @@
  * Scan throughput in Node, one thread (CLAUDE.md, "Limits & performance"): how fast the core scans files that are
  * in the OS cache - an upper limit of what one worker can do, independent of the disk.
  *
- *   node bench/scan.ts <dir> [--format csv|jsonl|json] [--mode slice|stream] [--chunk 4] [--read-only]
+ *   node bench/scan.ts <dir> [--format csv|jsonl|json|xml] [--mode slice|stream] [--chunk 4] [--read-only]
  *
  * `--read-only` only reads the bytes (no scan): the cost of reading alone.
  */
@@ -18,7 +18,7 @@ function argument(name: string, fallback: string): string {
 }
 
 const dir = process.argv[2] ?? 'bench/out/data';
-const format = (['jsonl', 'json'] as const).find((name) => name === argument('format', 'csv')) ?? 'csv';
+const format = (['jsonl', 'json', 'xml'] as const).find((name) => name === argument('format', 'csv')) ?? 'csv';
 const mode = argument('mode', 'slice') as ReadMode;
 const chunk = Number(argument('chunk', '4')) * (1 << 20);
 const readOnly = process.argv.includes('--read-only');
@@ -39,7 +39,15 @@ for (const name of names) {
   const found: Hit[] = [];
   const summary = await scanBlob(
     blob,
-    { format, delimiter: ',', keyField: 'sku', values: ['4711'], timestampField: 'updated_at' },
+    {
+      format,
+      delimiter: ',',
+      keyField: 'sku',
+      values: ['4711'],
+      timestampField: 'updated_at',
+      // the generator's records (the app finds them by inspecting each file)
+      xmlRecord: { name: 'article', depth: 1 },
+    },
     immediateContext(),
     (batch) => found.push(...batch),
     { mode, chunkSize: chunk, readSize: chunk, gzip: isGzipName(name) },

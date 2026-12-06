@@ -72,14 +72,19 @@ in Chromium), so mostly the disk sets the pace:
 | CSV / TSV                                | rows; key and timestamp are columns  |
 | JSON Lines                               | one object per line                  |
 | JSON (one large array per file)          | the array's objects - also inside a wrapper like `{"items": [...]}` |
+| XML                                      | the element that repeats, like `<item>` in `<items>`, at any depth  |
 | gzip-compressed files of the above       | unpacked while reading               |
+
+Excel files aren't read: save them as CSV (large exports usually are CSV anyway).
 
 Files can be **snapshots** (every file holds the full data set of one moment; a file without the record means it
 was absent then) or **change logs** (a file holds only what changed) - overthyme guesses which, and you can switch.
 Snapshots are read in the order of the files: sorted by name, by the date in the name, by modification date or by
 the timestamp of their first record - or arranged by hand, by dragging. Change logs are ordered by their timestamp
 column (by the order of the files without one). Key and timestamp of JSON records are paths like
-`item.sku`; numbers keep the digits they have in the file (`12.50` stays `12.50`).
+`item.sku`; numbers keep the digits they have in the file (`12.50` stays `12.50`). XML records are read the same
+way: child elements are paths (`supplier.name`), attributes have an `@` (`@id`, `price.@currency`), and a repeated
+element is numbered from its second occurrence (`tag`, `tag[2]`).
 
 **Temporal tables** work from a single export (SQL Server: `SELECT ... FOR SYSTEM_TIME ALL` as CSV or JSON;
 PostgreSQL's `temporal_tables`: the table and its history table, with `lower(sys_period) AS valid_from` and

@@ -18,6 +18,9 @@ describe('files', () => {
     expect(guessKeyColumn(['name', 'Artikelnummer', 'price'])).toBe('Artikelnummer');
     expect(guessKeyColumn(['name', 'SKU'])).toBe('SKU');
     expect(guessKeyColumn(['a', 'b'])).toBe('a');
+    // XML attributes
+    expect(guessKeyColumn(['name', '@id'])).toBe('@id');
+    expect(guessKeyColumn(['name', 'supplier.@id'])).toBe('supplier.@id');
     expect(guessTimestampColumn(['sku', 'updated_at'])).toBe('updated_at');
     expect(guessTimestampColumn(['sku', 'Datum'])).toBe('Datum');
     expect(guessTimestampColumn(['sku', 'at'])).toBe('at');

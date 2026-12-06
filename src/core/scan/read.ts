@@ -136,10 +136,9 @@ export async function readHead(
   return { head: head.subarray(0, bytes), whole };
 }
 
-/** Inspects a file from its head (format, delimiter, columns). */
 /**
- * Inspects a file from its head (format, delimiter, columns). A JSON record larger than the head: read again with a
- * longer one, up to {@link MAX_HEAD_BYTES}.
+ * Inspects a file from its head (format, delimiter, columns). A JSON or XML record larger than the head: read again
+ * with a longer one, up to {@link MAX_HEAD_BYTES}.
  */
 export async function inspectFile(blob: Blob, name: string): Promise<Inspection> {
   for (let bytes = HEAD_BYTES; ; bytes *= 16) {
@@ -149,7 +148,10 @@ export async function inspectFile(blob: Blob, name: string): Promise<Inspection>
       return inspection;
     }
     if (bytes * 16 > MAX_HEAD_BYTES) {
-      return { format: null, reason: `no complete JSON record in the first ${bytes >> 20} MB` };
+      return {
+        format: null,
+        reason: inspection.reason.replace('at the start of the file', `in the first ${bytes >> 20} MB`),
+      };
     }
   }
 }

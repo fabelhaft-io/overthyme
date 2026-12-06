@@ -2,6 +2,7 @@ import { columnName, detectDelimiter, parseRecord } from './csv.ts';
 import { decodeRecord, sniffBom } from './encoding.ts';
 import { JsonRecords } from './jsonRecords.ts';
 import { flattenJson, parseJson } from './jsonl.ts';
+import { findRecordElement, parseXmlRecord, XmlRecords, type XmlRecordElement } from './xmlRecords.ts';
 
 /** How much of the start of a file is read to inspect it. */
 export const HEAD_BYTES = 64 * 1024;
@@ -21,6 +22,8 @@ export type Inspection =
       sample: string[][];
     }
   | { format: 'jsonl' | 'json'; columns: string[]; sample: Record<string, string>[] }
+  /** `record`: which elements are the records */
+  | { format: 'xml'; columns: string[]; sample: Record<string, string>[]; record: XmlRecordElement }
   /**
    * `reason`: why it can't be scanned (shown to the user); `incomplete`: a longer head might tell (a JSON record
    * larger than the head)
@@ -38,8 +41,9 @@ function headLines(text: string, whole: boolean): string[] {
 
 /**
  * The format, delimiter and columns of a file from its first bytes (`whole`: they are the whole file): JSON Lines
- * if the first line is a JSON object, CSV / TSV if a delimiter splits the first lines evenly. The columns of CSV
- * are its header; of JSON Lines, the paths of the first records.
+ * if the first line is a JSON object, a JSON array if it starts with `[` (or is one object around an array), XML if
+ * it starts with `<`, CSV / TSV if a delimiter splits the first lines evenly. The columns of CSV are its header (or
+ * `Column 1`, ...); of JSON and XML, the paths of the first records.
  */
 export function inspectHead(head: Uint8Array, whole: boolean): Inspection {
   const { bom, utf16 } = sniffBom(head);
@@ -56,6 +60,9 @@ export function inspectHead(head: Uint8Array, whole: boolean): Inspection {
   }
   if (start.startsWith('[')) {
     return inspectJsonArray(head.subarray(bom), whole);
+  }
+  if (start.startsWith('<')) {
+    return inspectXml(head.subarray(bom), whole);
   }
   const lines = headLines(text, whole);
   if (start.startsWith('{')) {
@@ -148,4 +155,29 @@ function inspectJsonArray(bytes: Uint8Array, whole: boolean): Inspection {
     reason:
       walker.level < 0 ? 'JSON, but no array of objects (records) in it' : 'JSON, but its records are not valid JSON',
   };
+}
+
+/** An XML file: which elements are its records, and the first records that are complete in the head. */
+function inspectXml(bytes: Uint8Array, whole: boolean): Inspection {
+  const record = findRecordElement(bytes, whole);
+  if (record === null) {
+    return whole
+      ? { format: null, reason: 'XML, but no repeated elements (records) in it' }
+      : { format: null, reason: 'no complete XML record at the start of the file', incomplete: true };
+  }
+  const { records } = new XmlRecords(record).walk(bytes, null, false);
+  const sample: Record<string, string>[] = [];
+  for (let index = 0; index < records.length && sample.length < 20; index += 2) {
+    try {
+      sample.push(parseXmlRecord(decodeRecord(bytes.subarray(records[index], records[index + 1])).text));
+    } catch {
+      // not well-formed: the scan counts such records as unparsable
+    }
+  }
+  if (sample.length > 0) {
+    return { format: 'xml', columns: columnsOf(sample), sample, record };
+  }
+  return whole
+    ? { format: null, reason: `XML, but its <${record.name}> records are not well-formed` }
+    : { format: null, reason: 'no complete XML record at the start of the file', incomplete: true };
 }

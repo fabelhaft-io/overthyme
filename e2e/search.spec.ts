@@ -136,6 +136,42 @@ test('JSON arrays - pretty-printed, compact or in a wrapper, mixed with JSON Lin
   await expect(page.getByTestId('timeline')).toContainText('item.price 12.50 → 13.00');
 });
 
+test('XML records are found in each file - at any depth, with attributes, comments and CDATA', async ({ page }) => {
+  await page.goto('./');
+  const article = (day: number, id: string, price: string, name = 'Garden thyme &amp; sage') =>
+    `<article id="${id}"><name>${name}</name><price currency="EUR">${price}</price>` +
+    `<updated>2026-01-0${day}T06:00:00</updated></article>`;
+  await chooseFiles(page, [
+    textFile(
+      '1.xml',
+      `<?xml version="1.0" encoding="UTF-8"?>
+<articles>
+  ${article(1, '4700', '1.99')}
+  ${article(1, '4711', '2.49')}
+</articles>
+`,
+    ),
+    textFile(
+      '2.xml',
+      `<export date="2026-01-02"><!-- ${article(2, '4711', '0.00')} --><articles>${article(2, '4711', '2.49')}${article(2, '4712', '5.00')}</articles></export>`,
+    ),
+    textFile(
+      '3.xml',
+      `<articles>
+${article(3, '4711', '2.79', '<![CDATA[Garden thyme & sage]]>')}
+<article id="1"><name/></article>
+</articles>`,
+    ),
+    textFile('4.json', '[{"id": "4711"}]'),
+  ]);
+  await expect(page.getByLabel('Key column')).toHaveValue('@id');
+  await expect(page.getByLabel('Timestamp column')).toHaveValue('updated');
+  await findHistory(page, '4711');
+  await expect(page.getByTestId('history-summary')).toHaveText('2 versions · 3 records in 3 files of 4');
+  await expect(page.getByTestId('timeline')).toContainText('price 2.49 → 2.79');
+  await expect(page.getByTestId('problems')).toContainText('4.json: not an XML file');
+});
+
 test('a key value that matches too many records stops the search with a message', async ({ page }) => {
   await page.goto('./');
   await chooseFiles(page, [textFile('many.csv', 'sku,x\n' + '1,a\n'.repeat(200_100))]);

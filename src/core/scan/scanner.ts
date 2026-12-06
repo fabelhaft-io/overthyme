@@ -3,6 +3,7 @@ import { decodeRecord, sniffBom, type Encoding } from '../formats/encoding.ts';
 import { flattenJson, parseJson } from '../formats/jsonl.ts';
 import { byteFrequencies, findAll, type Pattern } from './find.ts';
 import { JsonRecords } from '../formats/jsonRecords.ts';
+import { parseXmlRecord, XmlRecords, type XmlRecordElement } from '../formats/xmlRecords.ts';
 import { buildPatterns, type RecordFormat } from './patterns.ts';
 import { Boundaries, countLines, QuotedFields } from './records.ts';
 
@@ -19,6 +20,8 @@ export interface ScanSpec {
   timestampField: string | null;
   /** CSV: false - the first row is data, the columns are `Column 1`, `Column 2`, ... (default: a header) */
   header?: boolean;
+  /** XML (required): which elements are the records, as the file's inspection found them */
+  xmlRecord?: XmlRecordElement;
 }
 
 /** A record whose key field equals one of the values. */
@@ -35,7 +38,7 @@ export interface Hit {
 
 /** What was learned about a file besides its hits. */
 export interface FileSummary {
-  /** CSV: the header; JSON: the paths seen in hits, in order of appearance */
+  /** CSV: the header; JSON and XML: the paths seen in hits, in order of appearance */
   columns: string[];
   encoding: Encoding;
   /** lines read */
@@ -44,7 +47,7 @@ export interface FileSummary {
   bytes: number;
   /** the timestamp field of the first data record, if asked for and present */
   firstTimestamp: string | null;
-  /** records that matched the prefilter but could not be parsed (JSON; a JSON array: also a record cut off at the end) */
+  /** records that matched the prefilter but could not be parsed (JSON, XML; also a record cut off at the end) */
   unparsable: number;
 }
 
@@ -98,15 +101,23 @@ export class FileScanner {
   /** the file's last byte was a line feed (the last line is then complete, not one more) */
   private endsWithLF = false;
   private readonly jsonColumns = new Set<string>();
-  /** JSON arrays: the structure, followed across chunks */
-  private readonly json: JsonRecords | null;
+  /** JSON arrays and XML: the structure, followed across chunks */
+  private readonly walker: JsonRecords | XmlRecords | null;
 
   constructor(spec: ScanSpec, options: Partial<ScannerOptions> = {}) {
     this.spec = spec;
     this.options = { ...DEFAULT_SCANNER_OPTIONS, ...options };
     this.delimiter = spec.delimiter.charCodeAt(0);
     this.valueIndex = new Map(spec.values.map((value, index) => [value, index]));
-    this.json = spec.format === 'json' ? new JsonRecords() : null;
+    if (spec.format === 'xml' && !spec.xmlRecord) {
+      throw new Error('an XML scan needs the record element');
+    }
+    this.walker =
+      spec.format === 'json'
+        ? new JsonRecords()
+        : spec.xmlRecord && spec.format === 'xml'
+          ? new XmlRecords(spec.xmlRecord)
+          : null;
   }
 
   /** Adds bytes; returns the hits in what could be processed so far. */
@@ -191,8 +202,8 @@ export class FileScanner {
     if (this.patterns === null) {
       this.patterns = buildPatterns(this.spec.values, this.spec.format, byteFrequencies(buffer.subarray(0, 1 << 20)));
     }
-    if (this.json) {
-      return this.processJsonArray(buffer, final, this.json, this.patterns);
+    if (this.walker) {
+      return this.processWalked(buffer, final, this.walker, this.patterns);
     }
 
     const csv = this.spec.format === 'csv';
@@ -277,11 +288,17 @@ export class FileScanner {
   }
 
   /**
-   * A chunk of a JSON array: the structure is followed through all of it (records can span lines, and braces
-   * inside strings don't count), and only the records that hold a prefilter match are parsed. A record still open
-   * at the end is read again with the next chunk, from its start.
+   * A chunk of a JSON array or an XML file: the structure is followed through all of it (records can span lines,
+   * and braces inside strings or tags inside comments don't count), and only the records that hold a prefilter
+   * match are parsed. A record (or XML markup) still open at the end is read again with the next chunk, from its
+   * start.
    */
-  private processJsonArray(buffer: Uint8Array, final: boolean, json: JsonRecords, patterns: Pattern[]): Hit[] {
+  private processWalked(
+    buffer: Uint8Array,
+    final: boolean,
+    walker: JsonRecords | XmlRecords,
+    patterns: Pattern[],
+  ): Hit[] {
     const positions: number[] = [];
     for (const pattern of patterns) {
       findAll(buffer, pattern, positions);
@@ -290,7 +307,7 @@ export class FileScanner {
     let walked;
     try {
       // the walker reports the file's first record once
-      walked = json.walk(buffer, positions, this.spec.timestampField !== null);
+      walked = walker.walk(buffer, positions, this.spec.timestampField !== null);
     } catch (error) {
       throw error instanceof RangeError ? new ScanError(`${error.message} - is it really an array of records?`) : error;
     }
@@ -301,7 +318,7 @@ export class FileScanner {
     }
     const limit = open >= 0 && !final ? open : buffer.length;
     if (open >= 0 && !final) {
-      json.rewind();
+      walker.rewind();
     }
     let lines = this.carryLines;
     let counted = 0;
@@ -324,10 +341,13 @@ export class FileScanner {
     lines += countLines(buffer, counted, limit);
     this.carryLines = lines;
     if (final) {
-      if (json.level < 0) {
+      if (walker instanceof JsonRecords && walker.level < 0) {
         throw new ScanError('no array of objects found - the records of a JSON file must be objects in an array');
       }
-      if (open >= 0) {
+      if (walker instanceof XmlRecords && !walker.seen) {
+        throw new ScanError(`no <${this.spec.xmlRecord?.name ?? ''}> records found`);
+      }
+      if (walker instanceof JsonRecords ? open >= 0 : walker.openRecord) {
         // the file ends inside a record: cut off
         this.unparsable++;
       }
@@ -344,7 +364,12 @@ export class FileScanner {
     if (this.carry.length > this.options.maxRecordBytes) {
       throw new ScanError(
         `a record longer than ${Math.round(this.options.maxRecordBytes / 1e6)} MB - is the file really ${
-          this.spec.format === 'csv' ? 'CSV' : this.spec.format === 'json' ? 'an array of JSON records' : 'JSON Lines'
+          {
+            csv: 'CSV',
+            json: 'an array of JSON records',
+            jsonl: 'JSON Lines',
+            xml: 'XML',
+          }[this.spec.format]
         }?`,
       );
     }
@@ -363,7 +388,7 @@ export class FileScanner {
     const text = this.decode(bytes);
     if (this.spec.format !== 'csv') {
       try {
-        return flattenJson(parseJson(text));
+        return this.spec.format === 'xml' ? parseXmlRecord(text) : flattenJson(parseJson(text));
       } catch {
         this.unparsable++;
         return null;

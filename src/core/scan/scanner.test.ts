@@ -114,8 +114,9 @@ describe('FileScanner (CSV)', () => {
   it('finds the same hits whatever the chunk boundaries (random files)', () => {
     let seed = 7;
     const random = (n: number) => {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      return seed % n;
+      // in 32 bits (a product beyond 2^53 loses its low bits), and the high bits (the low ones repeat soon)
+      seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+      return (seed >>> 16) % n;
     };
     const cells = ['4711', '47', 'x', '"4711"', '"a\n4711"', '"q""4711"', '12"', '', '"\r\n"'];
     for (let round = 0; round < 40; round++) {
