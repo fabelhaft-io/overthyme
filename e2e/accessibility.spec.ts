@@ -52,6 +52,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.keyboard.press('n');
       await page.getByText('Export', { exact: true }).click();
       await page.getByText('Ignore columns').click();
+      await page.getByTestId('file-order').locator('summary').click();
+      await page.getByRole('button', { name: 'Move 2026-01-02.csv up' }).click();
       await expectNoViolations(page);
     });
 
@@ -66,6 +68,7 @@ for (const scheme of ['light', 'dark'] as const) {
         .waitFor();
       await expectNoViolations(page);
       await page.getByRole('tab', { name: 'Table' }).click();
+      await page.getByTestId('file-order').locator('summary').click();
       await expectNoViolations(page);
     });
 

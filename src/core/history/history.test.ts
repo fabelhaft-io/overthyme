@@ -86,6 +86,27 @@ describe('buildHistory (snapshots)', () => {
     expect(order('first-record')).toEqual([2, 0, 1]);
   });
 
+  it('orders files by the date in their name, those without one last', () => {
+    const named = [file('in/b.csv'), file('in/export 14.03.2026.csv'), file('in/export_2026-02-01.csv')];
+    const history = buildHistory(named, [hit(0, { k: 'a' })], options({ fileOrder: 'date-in-name' }));
+    expect(history.fileOrder).toEqual([2, 1, 0]);
+    expect(history.observations.map((o) => o.file)).toEqual([2, 1, 0]);
+  });
+
+  it('orders files as arranged by hand, files missing from the order after it', () => {
+    const four = files.slice(0, 4);
+    const hits = [hit(0, { k: '1' }), hit(1, { k: '2' }), hit(2, { k: '3' }), hit(3, { k: '4' })];
+    const arranged = (customOrder: number[]) =>
+      buildHistory(four, hits, options({ fileOrder: 'custom', customOrder })).observations.map((o) => o.file);
+    expect(arranged([3, 1])).toEqual([3, 1, 0, 2]);
+    // out of range or repeated: left out
+    expect(arranged([2, 9, 2, -1, 0])).toEqual([2, 0, 1, 3]);
+    // only for `custom`
+    expect(
+      buildHistory(four, hits, options({ fileOrder: 'name', customOrder: [3, 2] })).observations.map((o) => o.file),
+    ).toEqual([0, 1, 2, 3]);
+  });
+
   it('ignores chosen fields, the timestamp field, spaces and (if asked) case', () => {
     const hits = [
       hit(0, { sku: '1', name: 'Mug', exported: 'x', at: '2026-01-01' }),

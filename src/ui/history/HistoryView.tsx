@@ -189,7 +189,14 @@ export function HistoryView({ scan }: Props) {
             {plural(seenIn, 'file', 'files')}
             {options.mode === 'snapshots' && seenIn < files.length && ` of ${formatNumber(files.length)}`}
           </p>
-          <HistoryOptionsBar options={options} onChange={changeOptions} fields={history.fields} detected={detected} />
+          <HistoryOptionsBar
+            options={options}
+            onChange={changeOptions}
+            fields={history.fields}
+            detected={detected}
+            files={files}
+            order={history.fileOrder}
+          />
           {timestampProblem && <p className="callout">{timestampProblem}</p>}
           {options.mode === 'snapshots' && history.duplicateFiles > 0 && (
             <p className="callout">

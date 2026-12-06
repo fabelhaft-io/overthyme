@@ -216,10 +216,12 @@ page and again whenever an option changes (cheap: the hits are bounded by the hi
   change-log mode absence means nothing. A file whose scan failed or didn't finish says nothing in either mode.
   The mode is guessed - change log if any file holds the record more than once, else snapshots - and the user can
   switch it.
-- **Order**: snapshots - the files in the chosen order (name: natural path order, the order of the list; modification
-  date; or the timestamp of each file's first record), each file's records by line. Change log - the records by
-  their timestamp; records without a usable one after the others; ties and untimed records by file order (the chosen
-  one), then line.
+- **Order**: snapshots - the files in the chosen order (`orderFiles`; name: natural path order, the order of the
+  list; the date in the name; modification date; the timestamp of each file's first record; or `custom`, arranged
+  by hand), each file's records by line. Change log - the records by their timestamp; records without a usable one
+  after the others; ties and untimed records by file order (the chosen one), then line. Files an order can't place
+  (no date in the name, no first timestamp) go last. There is no "date created": a browser's `File` only has
+  `lastModified`.
 - **Timestamps** (`timestamp.ts`): ISO 8601 (with or without time, fraction, zone; also `20260314`), day.month.year
   (`14.03.2026 08:30`), month/day/year (`03/14/2026 8:30 AM`), Unix seconds / milliseconds. Times without a zone are
   read as UTC - only the order matters, and every value of one column is read the same way. The format is detected
@@ -239,6 +241,10 @@ page and again whenever an option changes (cheap: the hits are bounded by the hi
 `ui/history/HistoryView.tsx`: per key value (a select when several were searched), the options, then four views in
 ARIA tabs (arrow keys / Home / End), an order toggle (oldest / newest first) and an export menu.
 
+- **Order of the files** (`ui/history/FileOrder.tsx`, in the options): sort buttons (name, date in name, modified,
+  first record), then the list can be arranged by hand - rows dragged (HTML drag and drop) or moved with their
+  arrow buttons (keyboard, touch; focus stays on the moved row's button, a live region says where it went). Any
+  move makes the order `custom`; a sort button replaces it.
 - **While the scan runs** the history is built from what was found so far and marked provisional: files not yet
   done count as not scanned (they say nothing). `useScan` changes `hits` and `status` in place and counts a
   `revision` for every change that matters (hits, a file done or failed, the phase - not progress), which the view

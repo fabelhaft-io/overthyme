@@ -1,5 +1,6 @@
-import type { FileOrder, HistoryMode, HistoryOptions } from '../../core/history/history.ts';
+import type { HistoryFile, HistoryMode, HistoryOptions } from '../../core/history/history.ts';
 import { TIMESTAMP_FORMATS, type TimestampFormat } from '../../core/history/timestamp.ts';
+import { FileOrderList } from './FileOrder.tsx';
 
 interface Props {
   options: HistoryOptions;
@@ -8,6 +9,9 @@ interface Props {
   fields: string[];
   /** the format detected from the values, shown with "detected" */
   detected: TimestampFormat | null;
+  files: readonly HistoryFile[];
+  /** the file indexes in the order used */
+  order: readonly number[];
 }
 
 const MODES: Record<HistoryMode, { label: string; hint: string }> = {
@@ -15,14 +19,8 @@ const MODES: Record<HistoryMode, { label: string; hint: string }> = {
   log: { label: 'Change log', hint: 'files hold changes, a record can appear many times' },
 };
 
-const ORDERS: Record<FileOrder, string> = {
-  name: 'by name',
-  modified: 'by modification date',
-  'first-record': 'by the timestamp of their first record',
-};
-
 /** How the files are read: snapshots or change log, their order, the timestamp format, what to ignore. */
-export function HistoryOptionsBar({ options, onChange, fields, detected }: Props) {
+export function HistoryOptionsBar({ options, onChange, fields, detected, files, order }: Props) {
   const set = (patch: Partial<HistoryOptions>) => onChange({ ...options, ...patch });
   const comparable = fields.filter((field) => field !== options.timestampField);
   return (
@@ -39,18 +37,6 @@ export function HistoryOptionsBar({ options, onChange, fields, detected }: Props
         ))}
       </div>
       <div className="form-grid">
-        <label>
-          <span>{options.mode === 'snapshots' ? 'Order of the files' : 'Records without a timestamp'}</span>
-          <select value={options.fileOrder} onChange={(event) => set({ fileOrder: event.target.value as FileOrder })}>
-            {(Object.keys(ORDERS) as FileOrder[])
-              .filter((order) => order !== 'first-record' || options.timestampField !== null)
-              .map((order) => (
-                <option key={order} value={order}>
-                  {options.mode === 'snapshots' ? ORDERS[order] : `in file order, files ${ORDERS[order]}`}
-                </option>
-              ))}
-          </select>
-        </label>
         {options.timestampField !== null && (
           <label>
             <span>Timestamp format</span>
@@ -86,6 +72,7 @@ export function HistoryOptionsBar({ options, onChange, fields, detected }: Props
           </label>
         </div>
       </div>
+      <FileOrderList files={files} order={order} options={options} mode={options.mode} set={set} />
       {comparable.length > 0 && (
         <details className="ignored-fields">
           <summary>

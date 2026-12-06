@@ -15,6 +15,22 @@ export function MoonIcon() {
   );
 }
 
+/** An arrow pointing up (`down` turns it): on the buttons that move a file in the order. */
+export function ArrowIcon({ down = false }: { down?: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" className="arrow-icon">
+      <path
+        d={down ? 'M8 2.5v11M3.5 9 8 13.5 12.5 9' : 'M8 13.5v-11M3.5 7 8 2.5 12.5 7'}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** A sun: shown in dark mode, on the button that switches to light. */
 export function SunIcon() {
   return (

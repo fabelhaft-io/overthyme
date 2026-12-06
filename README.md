@@ -72,7 +72,9 @@ in Chromium), so mostly the disk sets the pace:
 
 Files can be **snapshots** (every file holds the full data set of one moment; a file without the record means it
 was absent then) or **change logs** (a file holds only what changed) - overthyme guesses which, and you can switch.
-Without a timestamp column, the order of the files is used. Key and timestamp of JSON records are paths like
+Snapshots are read in the order of the files: sorted by name, by the date in the name, by modification date or by
+the timestamp of their first record - or arranged by hand, by dragging. Change logs are ordered by their timestamp
+column (by the order of the files without one). Key and timestamp of JSON records are paths like
 `item.sku`; numbers keep the digits they have in the file (`12.50` stays `12.50`).
 
 Each history can be exported - the versions or every record found - as CSV or JSON.
