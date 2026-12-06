@@ -256,6 +256,29 @@ test('"Try a temporal table": one export with periods and a JSON column', async 
   await expect(timeline).not.toContainText('gone');
 });
 
+test('a PostgreSQL temporal_tables export: zones of hours only, an open period as an empty end', async ({ page }) => {
+  await page.goto('./');
+  await chooseFiles(page, [
+    textFile(
+      'articles_history.csv',
+      [
+        'id,price,valid_from,valid_to',
+        '4711,2.99,2026-03-12 07:30:00.25+01,',
+        '4711,2.49,2026-01-05 08:00:00+01,2026-02-10 09:00:00.5+01',
+        '4711,2.79,2026-02-10 09:00:00.5+01,2026-03-02 06:00:00+01',
+      ].join('\n') + '\n',
+    ),
+  ]);
+  await expect(page.getByRole('combobox', { name: 'Timestamp column' })).toHaveValue('valid_from');
+  await findHistory(page, '4711');
+  await expect(page.getByTestId('history-summary')).toHaveText('3 versions · 3 records in 1 file');
+  const timeline = page.getByTestId('timeline');
+  await expect(timeline).toContainText('price 2.49 → 2.79');
+  await expect(timeline).toContainText('gone');
+  await expect(timeline).toContainText('back again');
+  await expect(timeline).toContainText('price 2.79 → 2.99');
+});
+
 test('while the search runs, the history found so far is shown as provisional', async ({ page }) => {
   await page.goto('./');
   // one large file, so the search takes a moment

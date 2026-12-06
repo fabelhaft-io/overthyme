@@ -81,8 +81,9 @@ the timestamp of their first record - or arranged by hand, by dragging. Change l
 column (by the order of the files without one). Key and timestamp of JSON records are paths like
 `item.sku`; numbers keep the digits they have in the file (`12.50` stays `12.50`).
 
-**Temporal tables** work from a single export (`SELECT ... FOR SYSTEM_TIME ALL` as CSV or JSON): the start of the
-period (`ValidFrom`, `SysStartTime`) orders the rows, its end (`ValidTo`, `SysEndTime`) shows when a record was
+**Temporal tables** work from a single export (SQL Server: `SELECT ... FOR SYSTEM_TIME ALL` as CSV or JSON;
+PostgreSQL's `temporal_tables`: the table and its history table, with `lower(sys_period) AS valid_from` and
+`upper(sys_period) AS valid_to`): the start of the period (`ValidFrom`, `SysStartTime`) orders the rows, its end (`ValidTo`, `SysEndTime`) shows when a record was
 deleted - and inserted again - and an update that changed nothing makes no new version. **Columns holding JSON** are
 compared field by field (`Data.price`, `Data.suppliers[0].lead_days`), so a change deep in the raw data shows as
 that one field and has its own field history. "Try a temporal table" on the start page shows both.

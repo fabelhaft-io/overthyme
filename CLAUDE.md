@@ -221,7 +221,8 @@ page and again whenever an option changes (cheap: the hits are bounded by the hi
 - **Order**: snapshots - the files in the order of the list of files (`fileOrder`: file indexes; see "Order of the
   files" below), each file's records by line. Change log - the records by their timestamp; records without a usable
   one after the others; ties and untimed records by file order, then line.
-- **Timestamps** (`timestamp.ts`): ISO 8601 (with or without time, fraction, zone; also `20260314`), day.month.year
+- **Timestamps** (`timestamp.ts`): ISO 8601 (with or without time, fraction, zone - `Z`, `+01:00`, `+0100`, or
+  `+01` as PostgreSQL writes `timestamptz`; also `20260314`), day.month.year
   (`14.03.2026 08:30`), month/day/year (`03/14/2026 8:30 AM`), Unix seconds / milliseconds. Times without a zone are
   read as UTC - only the order matters, and every value of one column is read the same way. The format is detected
   from up to 1,000 values (the one most of them parse in, if at least half; ties: the list order, so

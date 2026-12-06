@@ -256,6 +256,11 @@ describe('timestamps', () => {
     expect(parseTimestamp(String(at / 1000), 'unix-s')).toBe(at);
     expect(parseTimestamp(String(at), 'unix-ms')).toBe(at);
     expect(parseTimestamp('2026-02-31', 'iso')).toBeNull();
+    // PostgreSQL timestamptz: microseconds, and a zone of hours only when its minutes are 0
+    expect(parseTimestamp('2026-03-14 09:30:00.123456+01', 'iso')).toBe(at + 123);
+    expect(parseTimestamp('2026-03-14 05:30:00-03', 'iso')).toBe(at);
+    expect(parseTimestamp('2026-03-14 14:00:00+05:30', 'iso')).toBe(at);
+    expect(parseTimestamp('2026-03-14 08:30:00+1', 'iso')).toBeNull();
     // SQL Server datetime2(7): fractions truncated, so a period's open end stays in 9999
     expect(parseTimestamp('2026-03-14 08:30:00.1239999', 'iso')).toBe(at + 123);
     expect(parseTimestamp('9999-12-31 23:59:59.9999999', 'iso')).toBe(Date.UTC(9999, 11, 31, 23, 59, 59, 999));
@@ -264,6 +269,7 @@ describe('timestamps', () => {
 
   it('detects the format the values are written in', () => {
     expect(detectTimestampFormat(['2026-01-02', '2026-01-03T10:00:00Z'])).toBe('iso');
+    expect(detectTimestampFormat(['2026-01-05 08:00:00.123456+01', '2026-02-03 14:12:00+01'])).toBe('iso');
     expect(detectTimestampFormat(['13.01.2026', '01.02.2026'])).toBe('german');
     expect(detectTimestampFormat(['12/31/2026', '01/02/2026'])).toBe('us');
     expect(detectTimestampFormat(['1767225600', '1767312000'])).toBe('unix-s');
