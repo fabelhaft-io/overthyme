@@ -824,6 +824,15 @@ textarea {
   width: 100%;
 }
 
+/* the key values: one line as high as a select (--control-height), growing by a line per value (rows) */
+textarea.key-values {
+  line-height: 1.4;
+  padding-block: calc((var(--control-height) - 1lh - 2px) / 2);
+  min-height: 0;
+  border-radius: var(--radius-m);
+  resize: none;
+}
+
 textarea:hover:not(:disabled) {
   border-color: var(--accent);
 }

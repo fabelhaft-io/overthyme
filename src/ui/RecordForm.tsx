@@ -13,6 +13,8 @@ interface Props {
 /** The record to follow: key column, key value(s), timestamp column. */
 export function RecordForm({ columns, settings, onChange, disabled, source }: Props) {
   const tooMany = settings.valuesText.split('\n').filter((value) => value.trim() !== '').length > LIMITS.values;
+  // one line high like the selects next to it; a line more for each value, up to six
+  const lines = Math.min(6, settings.valuesText.split('\n').length);
   return (
     <fieldset className="record-form" disabled={disabled} data-testid="record-form">
       <legend>The record to follow</legend>
@@ -33,9 +35,10 @@ export function RecordForm({ columns, settings, onChange, disabled, source }: Pr
         <label>
           <span>Key value</span>
           <textarea
-            rows={2}
+            className="key-values"
+            rows={lines}
             value={settings.valuesText}
-            placeholder="e.g. 4711 - one value per line for several records"
+            placeholder="e.g. 4711 - one per line for several"
             onChange={(event) => onChange({ ...settings, valuesText: event.target.value })}
             spellCheck={false}
           />
