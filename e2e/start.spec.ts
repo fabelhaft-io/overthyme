@@ -98,8 +98,12 @@ test('"More from fabelhaft" links the overview of the other tools, in a new tab:
     expect(button?.y).toBeGreaterThan((above?.y ?? 0) + (above?.height ?? 0));
     expect(button?.x).toBeCloseTo(box?.x ?? 0, 0);
     if (width === 375) {
-      // on a small screen as wide as the page
+      // on a small screen as wide as the page, like the example buttons
       expect(button?.width).toBeCloseTo(box?.width ?? 0, 0);
+      for (const name of ['Try an example', 'Try a temporal table']) {
+        const example = await page.getByRole('button', { name }).boundingBox();
+        expect(example?.width).toBeCloseTo(box?.width ?? 0, 0);
+      }
     } else {
       // on a wide one as wide as its text
       expect(button?.width).toBeLessThan(300);

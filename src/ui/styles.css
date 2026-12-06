@@ -637,6 +637,24 @@ button:not([class]):not([role='tab']):not([aria-pressed]):disabled {
   margin-top: var(--space-2);
 }
 
+/* small screens: the example buttons as wide as the page (like "More from fabelhaft"), their description below */
+@media (max-width: 48rem) {
+  .welcome {
+    max-width: none;
+  }
+
+  .welcome .try {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    text-align: center;
+  }
+
+  .welcome .try + .try {
+    margin-top: var(--space-3);
+  }
+}
+
 .drop-zone {
   border: 2px dashed var(--border);
   border-radius: var(--radius-l);
