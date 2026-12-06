@@ -97,13 +97,37 @@ Each history can be exported - the versions or every record found - as CSV or JS
 
 ## Getting started
 
-- **Locally**: `git clone https://github.com/fabelhaft-io/overthyme.git && cd overthyme && npm install && npm run dev`
-  (requires [Node.js](https://nodejs.org/), current LTS)
+### Hosted
 
-Once the first version is released, also:
+At <https://fabelhaft-io.github.io/overthyme/> - the same app as below, plus its imprint and privacy policy.
 
-- **Hosted** at <https://fabelhaft-io.github.io/overthyme/>
-- **Docker**: `docker run --rm -p 8080:8080 ghcr.io/fabelhaft-io/overthyme`
+### Locally
+
+Requires [Node.js](https://nodejs.org/) (current LTS).
+
+```bash
+git clone https://github.com/fabelhaft-io/overthyme.git
+cd overthyme
+npm install
+npm run dev
+```
+
+Then open the URL printed in the terminal.
+
+### Docker
+
+An unprivileged nginx serving the build on port 8080:
+
+```bash
+docker run --rm -p 8080:8080 ghcr.io/fabelhaft-io/overthyme
+```
+
+For your own changes, build the image yourself:
+
+```bash
+docker build -t overthyme .
+docker run --rm -p 8080:8080 overthyme
+```
 
 ## Contributing
 
