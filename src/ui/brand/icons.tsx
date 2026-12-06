@@ -29,3 +29,28 @@ export function SunIcon() {
     </svg>
   );
 }
+
+/**
+ * The logo: a sprig of thyme - the stem is the timeline, each pair of leaves a version, the flowers on top the
+ * latest. Coloured by the page (`.sprig` in styles.css: --accent, --lilac); `public/favicon.svg` and
+ * `docs/logo.svg` draw the same shapes.
+ */
+export function SprigMark() {
+  return (
+    <svg className="sprig" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <path className="stem" d="M9.5 28.5C11.5 20.5 16.5 12.5 21.5 6.5" />
+      <ellipse className="leaf" cx="13.89" cy="22.28" rx="3.0" ry="1.4" transform="rotate(-26.7 13.89 22.28)" />
+      <ellipse className="leaf" cx="9.9" cy="20.72" rx="3.0" ry="1.4" transform="rotate(-110.7 9.9 20.72)" />
+      <ellipse className="leaf" cx="16.16" cy="17.53" rx="2.76" ry="1.29" transform="rotate(-20.4 16.16 17.53)" />
+      <ellipse className="leaf" cx="12.65" cy="15.7" rx="2.76" ry="1.29" transform="rotate(-104.4 12.65 15.7)" />
+      <ellipse className="leaf" cx="18.67" cy="13.17" rx="2.46" ry="1.15" transform="rotate(-15.5 18.67 13.17)" />
+      <ellipse className="leaf" cx="15.66" cy="11.26" rx="2.46" ry="1.15" transform="rotate(-99.5 15.66 11.26)" />
+      <ellipse className="leaf" cx="21.07" cy="9.46" rx="2.1" ry="0.98" transform="rotate(-11.6 21.07 9.46)" />
+      <ellipse className="leaf" cx="18.59" cy="7.63" rx="2.1" ry="0.98" transform="rotate(-95.6 18.59 7.63)" />
+      <circle className="flower" cx="22.3" cy="5.4" r="1.55" />
+      <circle className="flower" cx="24.5" cy="6.9" r="1.25" />
+      <circle className="flower" cx="21.0" cy="3.2" r="1.2" />
+      <circle className="flower" cx="24.1" cy="3.9" r="1.2" />{' '}
+    </svg>
+  );
+}

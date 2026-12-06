@@ -35,7 +35,8 @@ export function PrivacyPage() {
           The files you search are processed only in your browser. They are not uploaded, not sent to us or anyone else,
           and not stored. The page's Content Security Policy forbids it to send any data (
           <code>connect-src &apos;none&apos;</code>), and it loads only its own files - no fonts, scripts or content
-          from other providers. There are no cookies, no tracking and no analytics.
+          from other providers. There are no cookies, no tracking and no analytics. If you export a history, the file is
+          made in your browser and saved by it as a download on your device.
         </p>
 
         <h4>Hosting and server log files</h4>
@@ -113,7 +114,8 @@ export function PrivacyPage() {
           hochgeladen, nicht an uns oder Dritte übertragen und nicht gespeichert. Die Seite verbietet sich selbst per
           Content Security Policy jede Datenübertragung (<code>connect-src &apos;none&apos;</code>) und lädt nur ihre
           eigenen Dateien - keine Schriftarten, Skripte oder Inhalte anderer Anbieter. Es gibt keine Cookies, kein
-          Tracking und keine Reichweitenmessung.
+          Tracking und keine Reichweitenmessung. Wenn Sie eine Historie exportieren, erzeugt Ihr Browser die Datei und
+          speichert sie als Download auf Ihrem Gerät.
         </p>
 
         <h4>Hosting und Server-Logfiles</h4>

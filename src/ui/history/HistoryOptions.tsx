@@ -59,7 +59,9 @@ export function HistoryOptionsBar({ options, onChange, fields, detected }: Props
               onChange={(event) => set({ timestampFormat: (event.target.value || null) as TimestampFormat | null })}
             >
               <option value="">
-                {detected ? `detected: ${TIMESTAMP_FORMATS[detected]}` : 'detected: none fits the values'}
+                {detected
+                  ? `detected: ${TIMESTAMP_FORMATS[detected].replace(/ \(.*\)$/, '')}`
+                  : 'detected: none fits the values'}
               </option>
               {(Object.keys(TIMESTAMP_FORMATS) as TimestampFormat[]).map((format) => (
                 <option key={format} value={format}>

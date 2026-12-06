@@ -1,4 +1,4 @@
-# overthyme
+# <img src="docs/logo.svg" alt="overthyme" width="280" height="56">
 
 **How one record changed over time - across hundreds of files, in your browser.**
 
@@ -14,9 +14,20 @@ sku 4711                                     365 files, 1 match each, 4 versions
 2026-09-30  status active -> archived
 ```
 
-> **Status: in planning.** Nothing to run yet - see [CLAUDE.md](CLAUDE.md) for the design. overthyme is a sibling of
+> **Status: ready for its first release (0.1.0), not published yet** - run it locally (see
+> [Getting started](#getting-started)) and press **Try an example**. overthyme is a sibling of
 > [deltastic](https://github.com/fabelhaft-io/deltastic), which compares two files; overthyme follows one record
 > through many.
+
+![The history of article 4711 over 120 daily snapshots as a timeline: first seen, stock and price changes, gone for ten days, back at a new price, discontinued](docs/screenshots/timeline.png)
+
+Every version also in a table, with the changed cells marked, and one field over time as a step chart:
+
+![The versions of article 4711 as a table, one column per field, the changed cells highlighted](docs/screenshots/table.png)
+
+![The price of article 4711 over time as a step chart, with a gap where the article was missing, and every value with when it held](docs/screenshots/field.png)
+
+The screenshots show the built-in example: 120 daily stock snapshots, made up in the browser.
 
 ## Why
 
@@ -29,7 +40,7 @@ order.
 
 Like deltastic, overthyme runs entirely in your browser: reading, searching and comparing happen on your machine,
 and there is no server that receives your files - not even on the hosted version, which is the same app you can run
-locally. The page will ship a Content Security Policy that forbids sending data anywhere (`connect-src 'none'`) and
+locally. The page ships a Content Security Policy that forbids sending data anywhere (`connect-src 'none'`) and
 loads nothing but the app's own files, so this can be verified in the browser's developer tools instead of taken on
 trust. No tracking, no analytics.
 
@@ -50,26 +61,30 @@ in Chromium), so mostly the disk sets the pace:
 | hard disk                    | ~40 minutes    |
 | network share over 1 Gbit/s  | ~1 hour        |
 
-## Planned formats
+## Formats
 
 | Format                                   | Records are                          |
 | ---------------------------------------- | ------------------------------------ |
 | CSV / TSV                                | rows; key and timestamp are columns  |
 | JSON Lines                               | one object per line                  |
-| JSON (one large array per file)          | the array's elements                 |
+| JSON (one large array per file)          | the array's objects - also inside a wrapper like `{"items": [...]}` |
 | gzip-compressed files of the above       | unpacked while reading               |
 
 Files can be **snapshots** (every file holds the full data set of one moment; a file without the record means it
-was absent then) or **change logs** (a file holds only what changed). Without a timestamp column, the order of
-the files is used.
+was absent then) or **change logs** (a file holds only what changed) - overthyme guesses which, and you can switch.
+Without a timestamp column, the order of the files is used. Key and timestamp of JSON records are paths like
+`item.sku`; numbers keep the digits they have in the file (`12.50` stays `12.50`).
+
+Each history can be exported - the versions or every record found - as CSV or JSON.
 
 ## Getting started
 
-Once the first version is released:
-
-- **Hosted** at <https://fabelhaft-io.github.io/overthyme/>
 - **Locally**: `git clone https://github.com/fabelhaft-io/overthyme.git && cd overthyme && npm install && npm run dev`
   (requires [Node.js](https://nodejs.org/), current LTS)
+
+Once the first version is released, also:
+
+- **Hosted** at <https://fabelhaft-io.github.io/overthyme/>
 - **Docker**: `docker run --rm -p 8080:8080 ghcr.io/fabelhaft-io/overthyme`
 
 overthyme is free and open source. If it saves you time, you can

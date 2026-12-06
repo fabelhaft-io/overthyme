@@ -14,14 +14,14 @@ It is a sibling of **deltastic** (`../deltastic`, `fabelhaft-io/deltastic`), whi
 Same author, same license, same principles and stack: where this file says "as in deltastic", deltastic's
 `CLAUDE.md` is the reference and its code may be copied (see "Code from deltastic").
 
-**Current state: M5 (JSON arrays).** Files or a folder are dropped or chosen (or "Try an example" makes a
+**Current state: M6 (brand, ready for 0.1.0).** Files or a folder are dropped or chosen (or "Try an example" makes a
 synthetic set in the browser), listed (some can be left out), the first file gives the columns (CSV header, or
 the paths of the first JSON records - JSON Lines or one large array), and a key column, key value(s) and timestamp column are searched for by a pool of workers - with
 progress, cancel, the hit limit and failed files reported. Each key value's history is shown as it is found
 (provisional until the scan ends): a timeline, a version table, a field history with a step chart and the records
 found, in either order, with `n` / `p` through the versions and export as CSV / JSON; the options (snapshots or
-change log, file order, timestamp format, ignored columns, spaces, case) recompute it at once. Not yet: the brand
-and release (M6). Follow the stack and layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
+change log, file order, timestamp format, ignored columns, spaces, case) recompute it at once. Not yet released:
+CI, the Docker image and Pages come next, then the tag. Follow the stack and layout below; if a decision here turns out to be wrong, change this file in the same commit. The order of
 work is in `PLAN.md` (local, git-ignored - it may not exist in every clone).
 
 ## Principles (don't break these)
@@ -324,9 +324,16 @@ control a `button` or form control, changes never shown by colour alone (symbols
 system with a header toggle, design tokens in `ui/styles.css`, system fonts only, one breakpoint (`40rem`), no page
 scrolls sideways on a phone.
 
-**Brand**: open (see `PLAN.md`). Idea: a sprig of thyme as the logo - the stem is the timeline, each leaf a
-version; colours from the plant (sage green for the leaves, lilac for the flowers) instead of deltastic's red /
-blue, so the two tools are related but distinct.
+**Brand** (M6): a sprig of thyme as the logo - the stem is the timeline, each pair of leaves a version, the lilac
+flowers on top the latest (`SprigMark` in `ui/brand/icons.tsx`; `public/favicon.svg` on a dark tile and
+`docs/logo.svg` with the wordmark draw the same shapes). Two colours from the plant instead of deltastic's red /
+blue, so the tools are related but distinct: **sage green** (`--accent`: focus, tabs, the main button, charts, new
+values) and **lilac** (`--lilac`: changes - the changed-cell tint `--changed-bg`, the markers of changed versions,
+old values `--old`). Every shade is computed for its use (3:1 for marks, 4.5:1 for text on `--bg`, `--surface` and
+`--changed-bg`, white text on `--accent-fill`) and axe checks them in both themes. The wordmark is a gradient from
+sage to lilac mixed **in OKLab** - in OKLCH the two (almost opposite) hues pass through blue. Errors stay red.
+README screenshots: `npm run screenshots` (`e2e/readme.shot.ts`, the built-in example, against the production
+build).
 
 ## Hosting & release
 

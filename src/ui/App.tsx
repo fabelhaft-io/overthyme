@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MoonIcon, SunIcon } from './brand/icons.tsx';
+import { MoonIcon, SprigMark, SunIcon } from './brand/icons.tsx';
 import { Wordmark } from './brand/Wordmark.tsx';
 import { ImprintPage } from './ImprintPage.tsx';
 import { LicensesPage } from './LicensesPage.tsx';
@@ -35,6 +35,7 @@ export function App() {
               }
             }}
           >
+            <SprigMark />
             <Wordmark />
           </a>
         </h1>

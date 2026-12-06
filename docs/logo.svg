@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 56" width="280" height="56" role="img" aria-label="overthyme">
+  <defs>
+    <!-- the midpoints are the OKLab mix the page's gradient uses -->
+    <linearGradient id="light" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#6c9c54" />
+      <stop offset="0.5" stop-color="#817b88" />
+      <stop offset="1" stop-color="#8f4eaf" />
+    </linearGradient>
+    <linearGradient id="dark" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#8cae7a" />
+      <stop offset="0.5" stop-color="#abadaa" />
+      <stop offset="1" stop-color="#c8a9d8" />
+    </linearGradient>
+  </defs>
+  <style>
+    text { fill: url(#light); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-weight: 700; font-size: 38px; }
+    .leaf { fill: #6c9c54; }
+    .stem { fill: none; stroke: #6c9c54; stroke-width: 1.6; stroke-linecap: round; }
+    .flower { fill: #ad7ec5; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: url(#dark); }
+      .leaf { fill: #8cae7a; }
+      .stem { stroke: #8cae7a; }
+      .flower { fill: #c8a9d8; }
+    }
+  </style>
+  <g transform="translate(0 4) scale(1.5)">
+    <path class="stem" d="M9.5 28.5C11.5 20.5 16.5 12.5 21.5 6.5" />
+    <ellipse class="leaf" cx="13.89" cy="22.28" rx="3.0" ry="1.4" transform="rotate(-26.7 13.89 22.28)" />
+    <ellipse class="leaf" cx="9.9" cy="20.72" rx="3.0" ry="1.4" transform="rotate(-110.7 9.9 20.72)" />
+    <ellipse class="leaf" cx="16.16" cy="17.53" rx="2.76" ry="1.29" transform="rotate(-20.4 16.16 17.53)" />
+    <ellipse class="leaf" cx="12.65" cy="15.7" rx="2.76" ry="1.29" transform="rotate(-104.4 12.65 15.7)" />
+    <ellipse class="leaf" cx="18.67" cy="13.17" rx="2.46" ry="1.15" transform="rotate(-15.5 18.67 13.17)" />
+    <ellipse class="leaf" cx="15.66" cy="11.26" rx="2.46" ry="1.15" transform="rotate(-99.5 15.66 11.26)" />
+    <ellipse class="leaf" cx="21.07" cy="9.46" rx="2.1" ry="0.98" transform="rotate(-11.6 21.07 9.46)" />
+    <ellipse class="leaf" cx="18.59" cy="7.63" rx="2.1" ry="0.98" transform="rotate(-95.6 18.59 7.63)" />
+    <circle class="flower" cx="22.3" cy="5.4" r="1.55" />
+    <circle class="flower" cx="24.5" cy="6.9" r="1.25" />
+    <circle class="flower" cx="21.0" cy="3.2" r="1.2" />
+    <circle class="flower" cx="24.1" cy="3.9" r="1.2" />
+  </g>
+  <text x="50" y="41">overthyme</text>
+</svg>
