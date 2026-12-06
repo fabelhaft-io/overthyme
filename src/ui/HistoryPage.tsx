@@ -78,6 +78,31 @@ export function HistoryPage({ onResultShown }: Props) {
     setEntries(next);
   };
 
+  // the order of the list is the order the history reads the files in: a new order needs no new search
+  const fileOrder = useMemo(() => {
+    const files = scan?.files ?? [];
+    const position = new Map(entries.map((entry, index) => [entry.path, index]));
+    const rank = (index: number) => position.get(files[index]?.path ?? '') ?? entries.length + index;
+    return files.map((_, index) => index).sort((a, b) => rank(a) - rank(b));
+  }, [scan, entries]);
+
+  // after a search with a timestamp column: the timestamp of each file's first record, to sort by
+  const revision = scan?.revision;
+  const firstTimestamps = useMemo(() => {
+    void revision;
+    if (!scan || scan.phase === 'scanning' || scan.spec.timestampField === null) {
+      return null;
+    }
+    const found = new Map<string, string>();
+    scan.status.forEach((status, index) => {
+      const path = scan.files[index]?.path;
+      if (status.state === 'done' && status.summary.firstTimestamp !== null && path !== undefined) {
+        found.set(path, status.summary.firstTimestamp);
+      }
+    });
+    return found;
+  }, [scan, revision]);
+
   const find = () => {
     if (format !== null) {
       start(included, {
@@ -124,7 +149,14 @@ export function HistoryPage({ onResultShown }: Props) {
       <DropZone onFiles={changeFiles} compact={entries.length > 0} />
       {entries.length > 0 && (
         <>
-          <FilesPanel entries={entries} onChange={changeFiles} onRemove={() => changeFiles([])} disabled={scanning} />
+          <FilesPanel
+            entries={entries}
+            onChange={changeFiles}
+            onReorder={setEntries}
+            onRemove={() => changeFiles([])}
+            disabled={scanning}
+            firstTimestamps={firstTimestamps}
+          />
           {inspection?.result.format === null && (
             <p className="callout problem" role="alert">
               {inspection.path} can&apos;t be searched: {inspection.result.reason}.
@@ -154,7 +186,7 @@ export function HistoryPage({ onResultShown }: Props) {
       )}
       {scan && <ScanProgress scan={scan} />}
       {scan && <Problems scan={scan} />}
-      {scan && <HistoryView key={scan.started} scan={scan} />}
+      {scan && <HistoryView key={scan.started} scan={scan} fileOrder={fileOrder} />}
     </div>
   );
 }

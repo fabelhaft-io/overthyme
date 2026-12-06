@@ -4,7 +4,6 @@ import { defaultField, fieldSeries, niceTicks, parseNumber } from './series.ts';
 
 const files: HistoryFile[] = Array.from({ length: 5 }, (_, index) => ({
   path: `d${index}.csv`,
-  modified: 0,
   firstTimestamp: null,
   scanned: true,
 }));

@@ -35,43 +35,56 @@ test('a record missing from some snapshots is gone and back again', async ({ pag
   await expect(timeline).toContainText('back again');
 });
 
-test('the files are sorted with a button and arranged by dragging or with the arrows', async ({ page }) => {
+test('the list of files is sorted with buttons and arranged by dragging or with the arrows', async ({ page }) => {
   await page.goto('./');
   await chooseFiles(page, snapshots(7));
+  const panel = page.getByTestId('files-panel');
+  await panel.getByText('Show the files').click();
+  for (const name of [
+    'Include all',
+    'Leave all out',
+    'Sort by name',
+    'Sort by date in name',
+    'Sort by modification date',
+  ]) {
+    await expect(panel.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  // known only after a search
+  await expect(panel.getByRole('button', { name: 'Sort by first record' })).toHaveCount(0);
   await findHistory(page, '4711');
   const summary = page.getByTestId('history-summary');
-  const order = page.getByTestId('file-order');
-  const rows = order.getByRole('list', { name: 'Files in order' }).getByRole('listitem');
+  const rows = panel.getByRole('list', { name: 'Files in order' }).getByRole('listitem');
   await expect(summary).toHaveText('3 versions · 7 records in 7 files');
-  await order.locator('summary').click();
-  await expect(order.locator('summary')).toHaveText('Order of the files: by name');
-  await expect(order.getByRole('button', { name: 'Name', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(order.getByRole('button', { name: 'Date in name' })).toBeVisible();
-  await expect(rows.first()).toContainText('2026-01-01.csv');
+  await expect(page.getByTestId('order-hint')).toContainText('in the order of the list of files');
 
-  // a day with the new price before one with the old: two more versions
-  const up = order.getByRole('button', { name: 'Move 2026-01-04.csv up' });
+  // a day with the new price before one with the old: two more versions, without a new search
+  const up = panel.getByRole('button', { name: 'Move 2026-01-04.csv up' });
   await up.click();
   await expect(summary).toHaveText('5 versions · 7 records in 7 files');
-  await expect(order.locator('summary')).toHaveText('Order of the files: in your own order');
   await expect(rows.nth(2)).toContainText('2026-01-04.csv');
   await expect(up).toBeFocused();
-  await expect(order.getByRole('button', { name: 'Move 2026-01-01.csv up' })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Move 2026-01-01.csv up' })).toBeDisabled();
+  await expect(page.getByTestId('scan-progress')).toContainText('Searched');
 
-  await order.getByRole('button', { name: 'Name', exact: true }).click();
+  await panel.getByRole('button', { name: 'Sort by name' }).click();
   await expect(summary).toHaveText('3 versions · 7 records in 7 files');
   await expect(rows.nth(2)).toContainText('2026-01-03.csv');
 
   // the last day dragged above the first
-  await rows.nth(6).dragTo(rows.nth(0), { targetPosition: { x: 40, y: 2 } });
+  await rows.nth(6).dragTo(rows.nth(0), { targetPosition: { x: 60, y: 2 } });
   await expect(rows.first()).toContainText('2026-01-07.csv');
   await expect(rows.nth(1)).toContainText('2026-01-01.csv');
   await expect(summary).toHaveText('4 versions · 7 records in 7 files');
   // dragged below a row
   const box = await rows.nth(1).boundingBox();
-  await rows.nth(0).dragTo(rows.nth(1), { targetPosition: { x: 40, y: (box?.height ?? 20) - 2 } });
+  await rows.nth(0).dragTo(rows.nth(1), { targetPosition: { x: 60, y: (box?.height ?? 20) - 2 } });
   await expect(rows.nth(0)).toContainText('2026-01-01.csv');
   await expect(rows.nth(1)).toContainText('2026-01-07.csv');
+
+  // the timestamps of the files' first records put the days back in order
+  await panel.getByRole('button', { name: 'Sort by first record' }).click();
+  await expect(rows.nth(1)).toContainText('2026-01-02.csv');
+  await expect(summary).toHaveText('3 versions · 7 records in 7 files');
 });
 
 test('change logs: records are ordered by their timestamp, and options change the versions', async ({ page }) => {

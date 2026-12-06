@@ -32,7 +32,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test('the files, the record form and the records found', async ({ page }) => {
       await page.goto('./');
       await chooseFiles(page, [...snapshots(3), textFile('other.csv', 'id,name\n1,a\n')]);
-      await page.getByText('Show the files').click();
+      await page.getByText('Show the files', { exact: true }).click();
       await expect(page.getByLabel('Key column')).toHaveValue('sku');
       await expectNoViolations(page);
       await findHistory(page, '4711');
@@ -52,7 +52,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.keyboard.press('n');
       await page.getByText('Export', { exact: true }).click();
       await page.getByText('Ignore columns').click();
-      await page.getByTestId('file-order').locator('summary').click();
+      await page.getByText('Show the files', { exact: true }).click();
       await page.getByRole('button', { name: 'Move 2026-01-02.csv up' }).click();
       await expectNoViolations(page);
     });
@@ -68,7 +68,7 @@ for (const scheme of ['light', 'dark'] as const) {
         .waitFor();
       await expectNoViolations(page);
       await page.getByRole('tab', { name: 'Table' }).click();
-      await page.getByTestId('file-order').locator('summary').click();
+      await page.getByText('Show the files', { exact: true }).click();
       await expectNoViolations(page);
     });
 

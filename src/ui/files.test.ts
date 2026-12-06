@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guessKeyColumn, guessTimestampColumn, toEntries } from './files.ts';
+import { guessKeyColumn, guessTimestampColumn, moveItem, sortEntries, toEntries, type FileEntry } from './files.ts';
 
 describe('files', () => {
   it('sorts by path in natural order and drops hidden and system files', () => {
@@ -22,5 +22,56 @@ describe('files', () => {
     expect(guessTimestampColumn(['sku', 'Datum'])).toBe('Datum');
     expect(guessTimestampColumn(['sku', 'at'])).toBe('at');
     expect(guessTimestampColumn(['sku', 'price'])).toBeNull();
+  });
+
+  it('sorts by the date in the name, modification date or first record, files it cannot place last', () => {
+    const entry = (path: string, lastModified = 0): FileEntry => ({
+      file: new File([''], path.split('/').pop() ?? path, { lastModified }),
+      path,
+      included: true,
+    });
+    const entries = [
+      entry('in/b.csv', 30),
+      entry('in/export 14.03.2026.csv', 10),
+      entry('in/export_2026-02-01.csv', 20),
+      entry('in/a.csv', 40),
+    ];
+    const paths = (sorted: FileEntry[]) => sorted.map((sortedEntry) => sortedEntry.path);
+    expect(paths(sortEntries(entries, 'name'))).toEqual([
+      'in/a.csv',
+      'in/b.csv',
+      'in/export 14.03.2026.csv',
+      'in/export_2026-02-01.csv',
+    ]);
+    expect(paths(sortEntries(entries, 'date-in-name'))).toEqual([
+      'in/export_2026-02-01.csv',
+      'in/export 14.03.2026.csv',
+      'in/a.csv',
+      'in/b.csv',
+    ]);
+    expect(paths(sortEntries(entries, 'modified'))).toEqual([
+      'in/export 14.03.2026.csv',
+      'in/export_2026-02-01.csv',
+      'in/b.csv',
+      'in/a.csv',
+    ]);
+    const first = new Map([
+      ['in/a.csv', '03.01.2026'],
+      ['in/b.csv', '01.01.2026'],
+      ['in/export_2026-02-01.csv', '02.01.2026'],
+    ]);
+    expect(paths(sortEntries(entries, 'first-record', first))).toEqual([
+      'in/b.csv',
+      'in/export_2026-02-01.csv',
+      'in/a.csv',
+      'in/export 14.03.2026.csv',
+    ]);
+  });
+
+  it('moves an item to another position', () => {
+    expect(moveItem([10, 11, 12, 13], 0, 2)).toEqual([11, 12, 10, 13]);
+    expect(moveItem([10, 11, 12, 13], 3, 0)).toEqual([13, 10, 11, 12]);
+    expect(moveItem([10, 11, 12], 0, 9)).toEqual([11, 12, 10]);
+    expect(moveItem([10, 11, 12], 5, 0)).toEqual([10, 11, 12]);
   });
 });

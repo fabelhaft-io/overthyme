@@ -1,3 +1,5 @@
+import { dateInName, detectTimestampFormat, parseTimestamp } from '../core/history/timestamp.ts';
+
 /**
  * The files to search: from a dropped folder (walked recursively), dropped files, or the file / folder pickers.
  * They stay `File` objects - references to the disk, read later in chunks by the workers, never copied.
@@ -76,6 +78,51 @@ export async function fromDataTransfer(transfer: DataTransfer): Promise<FileEntr
     }
   }
   return toEntries(found);
+}
+
+/**
+ * How the list of files can be sorted - its order is the order the history reads them in: by path (natural order),
+ * the date in the file name, the modification date, or (after a search) the timestamp of each file's first record.
+ * There is no creation date: a browser's `File` only has `lastModified`.
+ */
+export type FileSort = 'name' | 'date-in-name' | 'modified' | 'first-record';
+
+/**
+ * The entries sorted. Files a sort can't place (no date in the name, no first timestamp) go last; ties keep the
+ * natural path order. `firstTimestamps`: path -> the timestamp of its first record, for `first-record`.
+ */
+export function sortEntries(
+  entries: readonly FileEntry[],
+  by: FileSort,
+  firstTimestamps: ReadonlyMap<string, string> = new Map(),
+): FileEntry[] {
+  let key: (entry: FileEntry) => number = () => 0;
+  if (by === 'date-in-name') {
+    key = (entry) => {
+      const date = dateInName(entry.file.name);
+      return date === null ? Infinity : Date.parse(date);
+    };
+  } else if (by === 'modified') {
+    key = (entry) => entry.file.lastModified;
+  } else if (by === 'first-record') {
+    const format = detectTimestampFormat([...firstTimestamps.values()]);
+    key = (entry) => {
+      const text = firstTimestamps.get(entry.path);
+      return (text !== undefined && format !== null ? parseTimestamp(text, format) : null) ?? Infinity;
+    };
+  }
+  const keys = new Map(entries.map((entry) => [entry, key(entry)]));
+  return [...entries].sort((a, b) => (keys.get(a) ?? 0) - (keys.get(b) ?? 0) || naturalOrder.compare(a.path, b.path));
+}
+
+/** `list` with the item at `from` moved to `to` (both positions in it). */
+export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
+  const next = [...list];
+  const [item] = from >= 0 && from < next.length ? next.splice(from, 1) : [];
+  if (item !== undefined) {
+    next.splice(Math.max(0, Math.min(next.length, to)), 0, item);
+  }
+  return next;
 }
 
 /** A guess at the key column: a name that sounds like an identifier, else the first column. */

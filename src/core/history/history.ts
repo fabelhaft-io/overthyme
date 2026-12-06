@@ -1,4 +1,4 @@
-import { dateInName, detectTimestampFormat, parseTimestamp, type TimestampFormat } from './timestamp.ts';
+import { detectTimestampFormat, parseTimestamp, type TimestampFormat } from './timestamp.ts';
 
 /**
  * The history of one record (CLAUDE.md, "History"): the records found for one key value, put in order and merged
@@ -13,18 +13,9 @@ import { dateInName, detectTimestampFormat, parseTimestamp, type TimestampFormat
  */
 export type HistoryMode = 'snapshots' | 'log';
 
-/**
- * How files are put in order: by path (natural order - the order they come in), by the date in their name, by
- * modification date, by the timestamp of their first record, or in an order the user arranged (`customOrder`).
- * There is no creation date: a browser's `File` only has `lastModified`.
- */
-export type FileOrder = 'name' | 'date-in-name' | 'modified' | 'first-record' | 'custom';
-
 /** A scanned file, as the history needs it. */
 export interface HistoryFile {
   path: string;
-  /** modification date (ms) */
-  modified: number;
   /** the timestamp field of its first record, if there was one */
   firstTimestamp: string | null;
   /** false: the scan of this file failed - it says nothing about the record */
@@ -40,10 +31,11 @@ export interface HistoryHit {
 
 export interface HistoryOptions {
   mode: HistoryMode;
-  /** snapshots: the order of the files; log: the order of records without a usable timestamp */
-  fileOrder: FileOrder;
-  /** `custom`: file indexes in the order the user arranged (files missing from it follow, in name order) */
-  customOrder: readonly number[];
+  /**
+   * snapshots: the order of the files; log: the order of records without a usable timestamp - file indexes, as the
+   * user sorted or arranged the list of files (files missing from it follow, in index order)
+   */
+  fileOrder: readonly number[];
   timestampField: string | null;
   /** null: detected from the values */
   timestampFormat: TimestampFormat | null;
@@ -56,8 +48,7 @@ export interface HistoryOptions {
 
 export const DEFAULT_HISTORY_OPTIONS: HistoryOptions = {
   mode: 'snapshots',
-  fileOrder: 'name',
-  customOrder: [],
+  fileOrder: [],
   timestampField: null,
   timestampFormat: null,
   ignoredFields: [],
@@ -110,52 +101,17 @@ export interface History {
   untimed: number;
   /** snapshots: files that hold the record more than once (each record is an observation) */
   duplicateFiles: number;
-  /** the file indexes in the order used */
-  fileOrder: number[];
 }
 
-/**
- * The file indexes in the chosen order. Files the order can't place (no date in the name, no first timestamp)
- * come after the others; ties keep the name order.
- */
-export function orderFiles(
-  files: readonly HistoryFile[],
-  options: Pick<HistoryOptions, 'fileOrder' | 'customOrder'>,
-  format: TimestampFormat | null,
-): number[] {
-  const indexes = files.map((_, index) => index);
-  const byKey = (key: (file: HistoryFile | undefined) => number) => {
-    const keys = indexes.map((index) => key(files[index]));
-    return indexes.sort((a, b) => (keys[a] ?? 0) - (keys[b] ?? 0) || a - b);
-  };
-  switch (options.fileOrder) {
-    case 'name':
-      return indexes;
-    case 'date-in-name':
-      return byKey((file) => {
-        const date = file ? dateInName(file.path.slice(file.path.lastIndexOf('/') + 1)) : null;
-        return date === null ? Infinity : Date.parse(date);
-      });
-    case 'modified':
-      return byKey((file) => file?.modified ?? 0);
-    case 'first-record':
-      return format === null
-        ? indexes
-        : byKey((file) =>
-            file?.firstTimestamp ? (parseTimestamp(file.firstTimestamp, format) ?? Infinity) : Infinity,
-          );
-    case 'custom': {
-      const placed = new Set<number>();
-      const order: number[] = [];
-      for (const index of options.customOrder) {
-        if (Number.isInteger(index) && index >= 0 && index < files.length && !placed.has(index)) {
-          placed.add(index);
-          order.push(index);
-        }
-      }
-      return [...order, ...indexes.filter((index) => !placed.has(index))];
+/** The file indexes in `order`: valid ones once, in that order, then the files missing from it. */
+function orderFiles(count: number, order: readonly number[]): number[] {
+  const placed = new Set<number>();
+  for (const index of order) {
+    if (Number.isInteger(index) && index >= 0 && index < count) {
+      placed.add(index);
     }
   }
+  return [...placed, ...Array.from({ length: count }, (_, index) => index).filter((index) => !placed.has(index))];
 }
 
 /** The rank of each file in an order. */
@@ -230,7 +186,7 @@ export function buildHistory(
   const format = timestampField === null ? null : (options.timestampFormat ?? detectTimestampFormat(samples));
   const parse = (text: string | null | undefined) =>
     text === null || text === undefined || format === null ? null : parseTimestamp(text, format);
-  const fileOrder = orderFiles(files, options, format);
+  const fileOrder = orderFiles(files.length, options.fileOrder);
   const ranks = fileRanks(fileOrder);
 
   const fields: string[] = [];
@@ -321,7 +277,7 @@ export function buildHistory(
     }
   });
 
-  return { observations, versions, fields, timestampFormat: format, untimed, duplicateFiles, fileOrder };
+  return { observations, versions, fields, timestampFormat: format, untimed, duplicateFiles };
 }
 
 /** A guess at the mode: change log if any file holds the record more than once, else snapshots. */

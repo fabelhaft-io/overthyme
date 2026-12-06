@@ -42,7 +42,7 @@ describe('the README example', () => {
           }
         },
       );
-      files.push({ path: `${day(index)}.csv`, modified: 0, firstTimestamp: summary.firstTimestamp, scanned: true });
+      files.push({ path: `${day(index)}.csv`, firstTimestamp: summary.firstTimestamp, scanned: true });
     }
     expect(hits).toHaveLength(365);
     expect(guessMode(hits)).toBe('snapshots');

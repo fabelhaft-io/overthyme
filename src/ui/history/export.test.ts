@@ -12,7 +12,6 @@ import {
 
 const files: HistoryFile[] = ['2026-01-01.csv', '2026-01-02.csv', '2026-01-03.csv'].map((path) => ({
   path,
-  modified: 0,
   firstTimestamp: null,
   scanned: true,
 }));

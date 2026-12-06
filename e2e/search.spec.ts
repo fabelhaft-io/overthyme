@@ -24,7 +24,7 @@ test('files are listed, columns come from the first file, and the record is foun
 test('files can be left out, and a file without the key column is reported', async ({ page }) => {
   await page.goto('./');
   await chooseFiles(page, [...snapshots(3), textFile('other.csv', 'id,name\n1,a\n')]);
-  await page.getByText('Show the files').click();
+  await page.getByText('Show the files', { exact: true }).click();
   await page.getByRole('checkbox', { name: '2026-01-02.csv' }).uncheck();
   await expect(page.getByTestId('files-panel')).toContainText('3 files');
   await expect(page.getByTestId('files-panel')).toContainText('(1 left out)');

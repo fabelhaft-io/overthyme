@@ -1,6 +1,5 @@
-import type { HistoryFile, HistoryMode, HistoryOptions } from '../../core/history/history.ts';
+import type { HistoryMode, HistoryOptions } from '../../core/history/history.ts';
 import { TIMESTAMP_FORMATS, type TimestampFormat } from '../../core/history/timestamp.ts';
-import { FileOrderList } from './FileOrder.tsx';
 
 interface Props {
   options: HistoryOptions;
@@ -9,9 +8,6 @@ interface Props {
   fields: string[];
   /** the format detected from the values, shown with "detected" */
   detected: TimestampFormat | null;
-  files: readonly HistoryFile[];
-  /** the file indexes in the order used */
-  order: readonly number[];
 }
 
 const MODES: Record<HistoryMode, { label: string; hint: string }> = {
@@ -20,7 +16,7 @@ const MODES: Record<HistoryMode, { label: string; hint: string }> = {
 };
 
 /** How the files are read: snapshots or change log, their order, the timestamp format, what to ignore. */
-export function HistoryOptionsBar({ options, onChange, fields, detected, files, order }: Props) {
+export function HistoryOptionsBar({ options, onChange, fields, detected }: Props) {
   const set = (patch: Partial<HistoryOptions>) => onChange({ ...options, ...patch });
   const comparable = fields.filter((field) => field !== options.timestampField);
   return (
@@ -72,7 +68,10 @@ export function HistoryOptionsBar({ options, onChange, fields, detected, files, 
           </label>
         </div>
       </div>
-      <FileOrderList files={files} order={order} options={options} mode={options.mode} set={set} />
+      <p className="hint" data-testid="order-hint">
+        {options.mode === 'snapshots' ? 'The files are read' : 'Records without a timestamp are put'} in the order of
+        the list of files (“Show the files” above) - sort it or drag files into another order there.
+      </p>
       {comparable.length > 0 && (
         <details className="ignored-fields">
           <summary>

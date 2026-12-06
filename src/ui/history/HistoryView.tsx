@@ -22,6 +22,8 @@ import { Timeline } from './Timeline.tsx';
 
 interface Props {
   scan: ScanState;
+  /** the scan's file indexes in the order of the list of files */
+  fileOrder: readonly number[];
 }
 
 type ViewId = 'timeline' | 'table' | 'field' | 'records';
@@ -46,7 +48,6 @@ function historyFiles(scan: ScanState): HistoryFile[] {
     const status = scan.status[index];
     return {
       path: entry.path,
-      modified: entry.file.lastModified,
       firstTimestamp: status?.state === 'done' ? status.summary.firstTimestamp : null,
       scanned: status?.state === 'done',
     };
@@ -60,7 +61,7 @@ const plural = (count: number, one: string, many: string) => `${formatNumber(cou
  * records found - with export and `n` / `p` through the versions. While the scan runs it shows what was found so
  * far, marked provisional.
  */
-export function HistoryView({ scan }: Props) {
+export function HistoryView({ scan, fileOrder }: Props) {
   const values = scan.spec.values;
   const [selected, setSelected] = useState(0);
   const value = values[selected] ?? '';
@@ -91,8 +92,8 @@ export function HistoryView({ scan }: Props) {
   }, [scan, revision, selected]);
   const timestampField = scan.spec.timestampField;
   const options = useMemo<HistoryOptions>(
-    () => ({ ...DEFAULT_HISTORY_OPTIONS, timestampField, mode: guessMode(hits), ...overrides }),
-    [hits, timestampField, overrides],
+    () => ({ ...DEFAULT_HISTORY_OPTIONS, timestampField, mode: guessMode(hits), ...overrides, fileOrder }),
+    [hits, timestampField, overrides, fileOrder],
   );
   const detected = useMemo(
     () => (timestampField === null ? null : detectTimestampFormat(hits.map((hit) => hit.fields[timestampField] ?? ''))),
@@ -189,14 +190,7 @@ export function HistoryView({ scan }: Props) {
             {plural(seenIn, 'file', 'files')}
             {options.mode === 'snapshots' && seenIn < files.length && ` of ${formatNumber(files.length)}`}
           </p>
-          <HistoryOptionsBar
-            options={options}
-            onChange={changeOptions}
-            fields={history.fields}
-            detected={detected}
-            files={files}
-            order={history.fileOrder}
-          />
+          <HistoryOptionsBar options={options} onChange={changeOptions} fields={history.fields} detected={detected} />
           {timestampProblem && <p className="callout">{timestampProblem}</p>}
           {options.mode === 'snapshots' && history.duplicateFiles > 0 && (
             <p className="callout">
